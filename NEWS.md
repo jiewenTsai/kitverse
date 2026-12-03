@@ -1,3 +1,14 @@
+# kitverse 0.6.3
+
+* Needs kitsUI 0.9.0: a new tab 「簡易模式」 calibrates a wide table of item scores at once (for
+  example five items in G1–G3 and four in G4 with three common items), checks the common items
+  across waves (0.43 logits and significant, the ETS category A boundary), and gives the abilities
+  one row per person for SEM, with references, a method paragraph and a lavaan growth example.
+  The R code of 「用 R 怎麼做」 is in the tidyverse style.
+* Needs kits 0.26.2: the examples, vignettes and teaching scripts are in the tidyverse style; every
+  result is identical.
+* `kitverse_check()` and the update shortcut bring an older kits or kitsUI up to date.
+
 # kitverse 0.6.2
 
 * Needs kitJoin 0.11.2: adding many large files is faster (10 files of 6,000 rows × 600 columns:
