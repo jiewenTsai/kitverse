@@ -1,6 +1,6 @@
 Package: kitverse
 Title: Install and Load the KIT Research Tools in One Step
-Version: 0.6.3
+Version: 0.6.4
 Date: 2026-12-03
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre"))
 Description: One package that installs the KIT research tools and everything
@@ -25,13 +25,14 @@ Imports:
     kitDesign (>= 0.8.0),
     kitJoin (>= 0.11.2),
     kits (>= 0.26.2),
-    kitsUI (>= 0.9.0),
+    kitsUI (>= 0.9.3),
     rmarkdown,
     shiny,
     tools,
     utils
 Suggests:
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 Remotes:
     jiewenTsai/kits,
     jiewenTsai/kitDesign@v0.8.0,

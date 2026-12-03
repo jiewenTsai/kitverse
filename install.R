@@ -12,9 +12,10 @@
 # 3. updates packages that are installed but too old, installs pandoc when R has none (saving
 #    plots needs it), then checks this computer (it saves one file of each kind and really
 #    starts kitsUI and kitJoin);
-# 4. on Windows, puts a shortcut for each app on the desktop (kitverse_shortcuts()).
+# 4. puts a shortcut for each app on the desktop (kitverse_shortcuts(); Windows, macOS, Ubuntu).
 #
-# On Windows, windows/install.ps1 also installs R first, then runs this file.
+# windows/install.ps1 (Windows) and unix/install.sh (macOS, Ubuntu) also install R first, then run
+# this file.
 #
 # Offline repository at the workshop: Sys.setenv(KITVERSE_REPO = "file:///...",
 # KITVERSE_CRAN = "file:///...") first, then source() this file. KITVERSE_BUNDLE points to
@@ -134,7 +135,7 @@ local({
   kitverse::kitverse_update()
   message("== 3/4 Checking this computer")
   kitverse::kitverse_check()
-  if (.Platform$OS.type == "windows" && "kitverse_shortcuts" %in% getNamespaceExports("kitverse")) {
+  if ("kitverse_shortcuts" %in% getNamespaceExports("kitverse")) {
     message("== 4/4 Desktop shortcuts")
     kitverse::kitverse_shortcuts()
   }

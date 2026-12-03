@@ -23,9 +23,14 @@ A third shortcut ("KIT tools update", in Chinese) installs the newest kitverse, 
 every package to its newest version (\code{kitverse_update(all = TRUE)}) and remakes the shortcuts.
 It waits for Enter at the end so the result can be read. Close the apps before updating.
 
-Run it again after installing a new version of R, so the shortcuts use the new R. The Windows
-installer (\code{windows/install.ps1} in the kitverse repository) and \code{install.R} call it at the end.
-For now only Windows is supported; elsewhere it does nothing and says how to start the apps.
+Run it again after installing a new version of R, so the shortcuts use the new R. The
+installers (\code{windows/install.ps1} and \code{unix/install.sh} in the kitverse repository) and
+\code{install.R} call it at the end.
+
+Windows makes \code{.lnk} shortcuts; macOS makes \code{.command} files, which open in Terminal; Ubuntu
+(and other Linux desktops) makes \code{.desktop} launchers on the desktop and in the application
+menu, which run in a terminal (on the Ubuntu desktop, right-click one and choose "Allow
+Launching" the first time). Other systems get a message on how to start the apps.
 }
 \examples{
 if (interactive()) kitverse_shortcuts()

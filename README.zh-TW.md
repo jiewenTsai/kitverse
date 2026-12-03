@@ -34,7 +34,27 @@
 它會：找電腦上的 R，沒有，或比 CRAN 的前一版還舊（套件庫只替最新版和前一版編好套件），就從 CRAN 裝最新版（舊的 R 留著）；再執行下面的 `install.R`；最後建桌面捷徑
 （`kitverse::kitverse_shortcuts()`，換了新版 R 之後可以再執行一次）。再跑一次沒有關係。
 
-### macOS、Linux，或已經有 R
+**也可以雙擊安裝**：下載 [KIT-install.bat](https://github.com/jiewenTsai/kitverse/releases/latest/download/KIT-install.bat)，
+雙擊它，做的事和上面那一行一樣。Windows 第一次會擋從網路下載的檔案（「Windows 已保護您的電腦」）：按「**其他資訊**」，再按「**仍要執行**」。
+
+### macOS 與 Ubuntu：貼一行就好（連 R 都會裝）
+
+1. 打開「**終端機**」（macOS：按 Command+空白鍵，輸入 Terminal；Ubuntu：按 Ctrl+Alt+T）。
+2. 貼上你的系統那一行，按 Enter：
+
+   ```bash
+   # macOS
+   curl -fsSL https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
+   # Ubuntu（預設有 wget，沒有 curl）
+   wget -qO- https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
+   ```
+
+3. 要裝 R 時，它會問一次這台電腦的密碼（輸入時畫面不會顯示）。macOS 從 CRAN 下載對應晶片（Apple 晶片或 Intel）的安裝檔；
+   Ubuntu 用 CRAN 的 apt 套件庫，並裝好套件需要的系統函式庫。
+4. 桌面上會多三個捷徑：macOS 是 `.command` 檔，Ubuntu 是啟動器（應用程式選單裡也有；Ubuntu 桌面上的捷徑第一次要按右鍵，選「**允許啟動**」）。
+   雙擊就在終端機視窗開啟 app；關掉這個視窗就會關閉 app。「KIT 工具更新」和 Windows 一樣。
+
+### 已經有 R（任何系統）
 
 1. 裝 R：<https://cran.r-project.org>（Windows、macOS 都選最新版）。
 2. 打開 R（Windows：開始選單的「R」；macOS：應用程式裡的「R」），貼上這一行，按 Enter：

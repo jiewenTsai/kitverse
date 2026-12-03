@@ -45,13 +45,22 @@ rows <- lapply(pkgs, function(p) {
 })
 rel <- do.call(rbind, rows)
 
+# The double-click installer for Windows rides along with every release, so
+# https://github.com/<owner>/kitverse/releases/latest/download/KIT-install.bat always works
+bat <- file.path(work, "KIT-install.bat")
+file.copy("windows/install.bat", bat, overwrite = TRUE)
+raw <- sprintf("https://raw.githubusercontent.com/%s/kitverse/main", owner)
 notes <- paste0(
   "KIT release ", tag, ": ", paste(rel$Package, rel$Version, collapse = ", "), ".\n\n",
-  "Install or update everything with the usual line (Windows: `irm https://raw.githubusercontent.com/",
-  owner, "/kitverse/main/windows/install.ps1 | iex`; R: `source(\"https://raw.githubusercontent.com/",
-  owner, "/kitverse/main/install.R\")`). It uses these files when r-universe is behind."
+  "Install or update everything:\n\n",
+  "- Windows: download KIT-install.bat below and double-click it, or in PowerShell: `irm ", raw,
+  "/windows/install.ps1 | iex`\n",
+  "- macOS (Terminal): `curl -fsSL ", raw, "/unix/install.sh | bash`\n",
+  "- Ubuntu (Terminal): `wget -qO- ", raw, "/unix/install.sh | bash`\n",
+  "- In R: `source(\"", raw, "/install.R\")`\n\n",
+  "They use these files when r-universe is behind."
 )
-run("gh", c("release", "create", tag, rel$file, "--repo", paste0(owner, "/kitverse"),
+run("gh", c("release", "create", tag, rel$file, bat, "--repo", paste0(owner, "/kitverse"),
             "--title", shQuote(paste("KIT release", tag)), "--notes", shQuote(notes)))
 
 # The same files on the branch kit-release, served by raw.githubusercontent.com: some Windows

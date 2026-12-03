@@ -1,5 +1,8 @@
 # Desktop shortcuts: double-click to start an app (or to update), no RStudio needed
 #
+# Windows: .lnk files (below). macOS: .command files on the desktop, which open in Terminal.
+# Ubuntu: .desktop launchers on the desktop and in the application menu, run in a terminal.
+#
 # On Windows, one shortcut per app on the desktop. Each runs this R's Rscript.exe with
 # -e "kitsUI::run_kitsui()" (or run_kitjoin()): a console window opens, then the app opens in the
 # browser. Closing that window stops the app. A third shortcut updates the packages
@@ -18,9 +21,14 @@
 #' every package to its newest version (`kitverse_update(all = TRUE)`) and remakes the shortcuts.
 #' It waits for Enter at the end so the result can be read. Close the apps before updating.
 #'
-#' Run it again after installing a new version of R, so the shortcuts use the new R. The Windows
-#' installer (`windows/install.ps1` in the kitverse repository) and `install.R` call it at the end.
-#' For now only Windows is supported; elsewhere it does nothing and says how to start the apps.
+#' Run it again after installing a new version of R, so the shortcuts use the new R. The
+#' installers (`windows/install.ps1` and `unix/install.sh` in the kitverse repository) and
+#' `install.R` call it at the end.
+#'
+#' Windows makes `.lnk` shortcuts; macOS makes `.command` files, which open in Terminal; Ubuntu
+#' (and other Linux desktops) makes `.desktop` launchers on the desktop and in the application
+#' menu, which run in a terminal (on the Ubuntu desktop, right-click one and choose "Allow
+#' Launching" the first time). Other systems get a message on how to start the apps.
 #'
 #' @param dir The folder for the shortcuts. `NULL` (default) is the desktop.
 #' @return The paths of the shortcuts made (invisibly); an empty vector when none were made.
@@ -29,9 +37,20 @@
 #' @export
 kitverse_shortcuts <- function(dir = NULL) {
   if (.Platform$OS.type != "windows") {
-    ktv_say("Desktop shortcuts are only made on Windows. Start the apps in R with ",
-            "kitsUI::run_kitsui() or kitJoin::run_kitjoin().")
-    return(invisible(character(0)))
+    sys <- Sys.info()[["sysname"]]
+    made <- switch(sys,
+      Darwin = ktv_shortcuts_mac(ktv_shortcut_apps(), ktv_rscript(), dir),
+      Linux = ktv_shortcuts_linux(ktv_shortcut_apps(), ktv_rscript(), dir),
+      NULL
+    )
+    if (is.null(made)) {
+      ktv_say("Desktop shortcuts are not made on ", sys, ". Start the apps in R with ",
+              "kitsUI::run_kitsui() or kitJoin::run_kitjoin().")
+      return(invisible(character(0)))
+    }
+    # 原文：✔ 
+    for (f in made) ktv_say("\u2714 ", f)
+    return(invisible(made))
   }
   script <- tempfile(fileext = ".ps1")
   on.exit(unlink(script), add = TRUE)
@@ -44,18 +63,22 @@ kitverse_shortcuts <- function(dir = NULL) {
   )
   made <- out[file.exists(out)]
   if (!is.null(attr(out, "status")) || length(made) == 0) {
+    # 原文：✖ Could not make the desktop shortcuts: 
     ktv_say("\u2716 Could not make the desktop shortcuts: ", paste(out, collapse = " "))
     return(invisible(character(0)))
   }
+  # 原文：✔ 
   for (f in made) ktv_say("\u2714 ", f)
   invisible(made)
 }
 
 #' The shortcuts: file name (Chinese), the R code Rscript runs, the tooltip
 #' @noRd
-ktv_shortcut_apps <- function() {
-  # 原文：雙擊開啟；關掉黑色視窗就會關閉 app
-  app_tip <- "\u96d9\u64ca\u958b\u555f\uff1b\u95dc\u6389\u9ed1\u8272\u8996\u7a97\u5c31\u6703\u95dc\u9589 app"
+ktv_shortcut_apps <- function(windows = .Platform$OS.type == "windows") {
+  # 原文：黑色視窗 | 終端機視窗
+  window <- if (windows) "\u9ed1\u8272\u8996\u7a97" else "\u7d42\u7aef\u6a5f\u8996\u7a97"
+  # 原文：雙擊開啟；關掉 | 就會關閉 app
+  app_tip <- paste0("\u96d9\u64ca\u958b\u555f\uff1b\u95dc\u6389", window, "\u5c31\u6703\u95dc\u9589 app")
   list(
     # 原文：KIT 量尺建構工具
     list(name = "KIT \u91cf\u5c3a\u5efa\u69cb\u5de5\u5177", expr = "kitsUI::run_kitsui()",
@@ -65,8 +88,8 @@ ktv_shortcut_apps <- function() {
          tip = paste0("kitJoin: ", app_tip)),
     # 原文：KIT 工具更新
     list(name = "KIT \u5de5\u5177\u66f4\u65b0", expr = "kitverse:::ktv_shortcut_update()",
-         # 原文：雙擊更新 KIT 的套件（請先關掉所有 app 的黑色視窗）
-         tip = "\u96d9\u64ca\u66f4\u65b0 KIT \u7684\u5957\u4ef6\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 app \u7684\u9ed1\u8272\u8996\u7a97\uff09")
+         # 原文：雙擊更新 KIT 的套件（請先關掉所有 app 的 | ）
+         tip = paste0("\u96d9\u64ca\u66f4\u65b0 KIT \u7684\u5957\u4ef6\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 app \u7684", window, "\uff09"))
   )
 }
 
@@ -86,10 +109,11 @@ ktv_shortcut_update <- function() {
   if (!is.null(rel) && !ktv_r_supported(getRversion(), rel[["oldrel"]])) {
     # 原文：這台電腦的 R（ | ）太舊了，KIT 的套件已經不提供它用的安裝檔。
     say("\u9019\u53f0\u96fb\u8166\u7684 R\uff08", as.character(getRversion()), "\uff09\u592a\u820a\u4e86\uff0cKIT \u7684\u5957\u4ef6\u5df2\u7d93\u4e0d\u63d0\u4f9b\u5b83\u7528\u7684\u5b89\u88dd\u6a94\u3002")
-    # 原文：請重新執行一次安裝：按 Win+X 打開「終端機」或「Windows PowerShell」，貼上這一行，按 Enter：
-    say("\u8acb\u91cd\u65b0\u57f7\u884c\u4e00\u6b21\u5b89\u88dd\uff1a\u6309 Win+X \u6253\u958b\u300c\u7d42\u7aef\u6a5f\u300d\u6216\u300cWindows PowerShell\u300d\uff0c\u8cbc\u4e0a\u9019\u4e00\u884c\uff0c\u6309 Enter\uff1a")
+    line <- ktv_install_line()
+    # 原文：請重新執行一次安裝： | ，貼上這一行，按 Enter：
+    say("\u8acb\u91cd\u65b0\u57f7\u884c\u4e00\u6b21\u5b89\u88dd\uff1a", line$where, "\uff0c\u8cbc\u4e0a\u9019\u4e00\u884c\uff0c\u6309 Enter\uff1a")
     say("")
-    say("  irm https://raw.githubusercontent.com/jiewenTsai/kitverse/main/windows/install.ps1 | iex")
+    say("  ", line$command)
     say("")
     # 原文：它會另外裝新版的 R（舊的不會刪除）、裝好 KIT 的套件，桌面捷徑也會改用新的 R。
     say("\u5b83\u6703\u53e6\u5916\u88dd\u65b0\u7248\u7684 R\uff08\u820a\u7684\u4e0d\u6703\u522a\u9664\uff09\u3001\u88dd\u597d KIT \u7684\u5957\u4ef6\uff0c\u684c\u9762\u6377\u5f91\u4e5f\u6703\u6539\u7528\u65b0\u7684 R\u3002")
@@ -127,6 +151,105 @@ ktv_shortcut_update <- function() {
   # 原文：按 Enter 關閉這個視窗。
   say("\u6309 Enter \u95dc\u9589\u9019\u500b\u8996\u7a97\u3002")
   wait()
+}
+
+#' The one-line installer for this system: where to paste it, and the line
+#' @noRd
+ktv_install_line <- function(sysname = Sys.info()[["sysname"]]) {
+  base <- "https://raw.githubusercontent.com/jiewenTsai/kitverse/main"
+  if (identical(sysname, "Windows")) {
+    # 原文：按 Win+X 打開「終端機」或「Windows PowerShell」
+    return(list(where = "\u6309 Win+X \u6253\u958b\u300c\u7d42\u7aef\u6a5f\u300d\u6216\u300cWindows PowerShell\u300d",
+                command = paste0("irm ", base, "/windows/install.ps1 | iex")))
+  }
+  # 原文：打開「終端機」（Command+空白鍵，輸入 Terminal）
+  list(where = if (identical(sysname, "Darwin")) "\u6253\u958b\u300c\u7d42\u7aef\u6a5f\u300d\uff08Command+\u7a7a\u767d\u9375\uff0c\u8f38\u5165 Terminal\uff09" else
+         # 原文：打開「終端機」（Ctrl+Alt+T）
+         "\u6253\u958b\u300c\u7d42\u7aef\u6a5f\u300d\uff08Ctrl+Alt+T\uff09",
+       # Ubuntu 預設沒有 curl，有 wget
+       command = if (identical(sysname, "Darwin")) paste0("curl -fsSL ", base, "/unix/install.sh | bash") else
+         paste0("wget -qO- ", base, "/unix/install.sh | bash"))
+}
+
+#' A path in single quotes for a shell script
+#' @noRd
+ktv_sh_quote <- function(x) paste0("'", gsub("'", "'\\''", x, fixed = TRUE), "'")
+
+#' macOS: one .command file per shortcut on the desktop (double-click opens it in Terminal)
+#' @return The paths made.
+#' @noRd
+ktv_shortcuts_mac <- function(apps, rscript, dir = NULL) {
+  if (is.null(dir)) dir <- file.path(path.expand("~"), "Desktop")
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  vapply(apps, function(a) {
+    path <- file.path(dir, paste0(a$name, ".command"))
+    writeLines(enc2utf8(ktv_shortcut_sh(a, rscript)), path, useBytes = TRUE)
+    Sys.chmod(path, "755")
+    path
+  }, character(1))
+}
+
+#' The shell script of a macOS .command file
+#' @noRd
+ktv_shortcut_sh <- function(a, rscript) {
+  c("#!/bin/bash",
+    paste0("# ", a$tip),
+    "cd \"$HOME\"",
+    paste(ktv_sh_quote(rscript), "-e", ktv_sh_quote(a$expr)))
+}
+
+#' Linux: one .desktop launcher per shortcut, on the desktop and in the application menu
+#' @return The paths on the desktop (or in `dir`).
+#' @noRd
+ktv_shortcuts_linux <- function(apps, rscript, dir = NULL) {
+  if (is.null(dir)) dir <- ktv_linux_desktop()
+  menu <- file.path(Sys.getenv("XDG_DATA_HOME", file.path(path.expand("~"), ".local", "share")),
+                    "applications")
+  dirs <- unique(c(dir, menu))
+  for (d in dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  ids <- c("kit-kitsui", "kit-kitjoin", "kit-update")
+  made <- character(0)
+  for (i in seq_along(apps)) {
+    lines <- ktv_shortcut_desktop(apps[[i]], rscript)
+    for (d in dirs) {
+      path <- file.path(d, paste0(ids[i], ".desktop"))
+      writeLines(enc2utf8(lines), path, useBytes = TRUE)
+      Sys.chmod(path, "755")
+      # GNOME 的桌面：信任這個啟動器（否則要先按右鍵「允許啟動」）
+      if (d == dir && nzchar(Sys.which("gio"))) {
+        suppressWarnings(system2("gio", c("set", shQuote(path), "metadata::trusted", "true"),
+                                 stdout = FALSE, stderr = FALSE))
+      }
+      if (d == dir) made <- c(made, path)
+    }
+  }
+  made
+}
+
+#' The desktop folder on Linux: xdg-user-dir knows a translated name (for example 桌面)
+#' @noRd
+ktv_linux_desktop <- function() {
+  d <- if (nzchar(Sys.which("xdg-user-dir"))) {
+    tryCatch(suppressWarnings(system2("xdg-user-dir", "DESKTOP", stdout = TRUE, stderr = FALSE)),
+             error = function(e) character(0))
+  } else character(0)
+  if (length(d) == 1 && nzchar(d) && d != path.expand("~")) d else
+    file.path(path.expand("~"), "Desktop")
+}
+
+#' The lines of a .desktop launcher (Exec quoted by the Desktop Entry rules)
+#' @noRd
+ktv_shortcut_desktop <- function(a, rscript) {
+  dq <- function(x) paste0("\"", gsub("([\"`$\\\\])", "\\\\\\1", x), "\"")
+  c("[Desktop Entry]",
+    "Type=Application",
+    "Version=1.0",
+    paste0("Name=", a$name),
+    paste0("Comment=", a$tip),
+    paste0("Exec=", dq(rscript), " -e ", dq(a$expr)),
+    "Terminal=true",
+    "Icon=utilities-terminal",
+    "Categories=Education;")
 }
 
 #' The PowerShell script that makes the shortcuts and prints each path

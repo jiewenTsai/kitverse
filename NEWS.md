@@ -1,3 +1,19 @@
+# kitverse 0.6.4
+
+* One-line install on macOS and Ubuntu, like Windows: `unix/install.sh` (macOS:
+  `curl -fsSL …/unix/install.sh | bash`; Ubuntu, which has wget but not curl:
+  `wget -qO- …/unix/install.sh | bash`). It installs R when there is none or it is too old (macOS:
+  CRAN's installer for Apple or Intel chips; Ubuntu: CRAN's apt repository and the system libraries
+  the pre-built packages need), then runs `install.R`. Tested from scratch in an Ubuntu 24.04
+  container: R installed with sudo as a normal user, every check passed, both apps started.
+* `kitverse_shortcuts()` now makes shortcuts on macOS (`.command` files on the desktop, opened in
+  Terminal) and Linux (`.desktop` launchers on the desktop and in the application menu), and
+  `install.R` calls it on every system. The tips say 「終端機視窗」 outside Windows, and the update
+  shortcut shows the install line of the system when R is too old.
+* Windows: a double-click installer, `KIT-install.bat`, attached to every KIT release
+  (`releases/latest/download/KIT-install.bat`); it runs the same PowerShell line.
+* Needs kitsUI 0.9.3.
+
 # kitverse 0.6.3
 
 * Needs kitsUI 0.9.0: a new tab 「簡易模式」 calibrates a wide table of item scores at once (for

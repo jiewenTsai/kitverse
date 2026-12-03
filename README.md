@@ -36,7 +36,32 @@ It finds R and installs the latest R from CRAN when there is none or it is older
 `install.R` below; and makes the desktop shortcuts (`kitverse::kitverse_shortcuts()`; run it again after
 installing a new R). Running it twice does no harm.
 
-### macOS, Linux, or R already installed
+**Double-click instead**: download
+[KIT-install.bat](https://github.com/jiewenTsai/kitverse/releases/latest/download/KIT-install.bat) and
+double-click it; it runs the same line. Windows warns about files from the internet the first time
+("Windows protected your PC"): click **More info**, then **Run anyway**.
+
+### macOS and Ubuntu: paste one line (it installs R too)
+
+1. Open **Terminal** (macOS: Command+Space, type Terminal; Ubuntu: Ctrl+Alt+T).
+2. Paste the line for your system and press Enter:
+
+   ```bash
+   # macOS
+   curl -fsSL https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
+   # Ubuntu (it has wget but not curl)
+   wget -qO- https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
+   ```
+
+3. When it installs R, it asks once for the computer's password (nothing shows while you type). macOS
+   gets R from CRAN's installer for its chip (Apple or Intel); Ubuntu gets R from CRAN's apt repository,
+   with the system libraries the packages need.
+4. Shortcuts appear on the desktop: `.command` files on macOS, launchers on Ubuntu (also in the
+   application menu; on the Ubuntu desktop, right-click one and choose **Allow Launching** the first
+   time). Double-click one to start the app in a terminal window; closing that window stops the app.
+   The update shortcut works as on Windows.
+
+### R already installed (any system)
 
 1. Install R: <https://cran.r-project.org> (the latest version for Windows or macOS).
 2. Open R (Windows: "R" in the Start menu; macOS: "R" in Applications), paste this line and press Enter:

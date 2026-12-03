@@ -34,8 +34,44 @@ test_that("ktv_write_utf8_bom() writes a BOM and UTF-8 with Windows line ends", 
   expect_equal(rawToChar(bytes[-(1:3)]), enc2native("a\r\n\u5de5\u5177\r\n"))
 })
 
-test_that("kitverse_shortcuts() makes nothing outside Windows", {
+test_that("kitverse_shortcuts() makes launchers on macOS and Linux", {
   skip_on_os("windows")
-  expect_message(res <- kitverse_shortcuts(), "only made on Windows")
-  expect_length(res, 0)
+  skip_on_cran()
+  dir <- withr::local_tempdir()
+  withr::local_envvar(XDG_DATA_HOME = withr::local_tempdir())
+  expect_message(res <- kitverse_shortcuts(dir), "\u2714")
+  expect_length(res, 3)
+  expect_true(all(file.exists(res)))
+})
+
+test_that("macOS .command files run this R's Rscript, quoted for the shell", {
+  dir <- withr::local_tempdir()
+  made <- ktv_shortcuts_mac(ktv_shortcut_apps(windows = FALSE), "/Users/O'Brien/R/bin/Rscript", dir)
+  expect_equal(basename(made), paste0(c("KIT \u91cf\u5c3a\u5efa\u69cb\u5de5\u5177",
+                                        "KIT \u8cc7\u6599\u8655\u7406\u5de5\u5177",
+                                        "KIT \u5de5\u5177\u66f4\u65b0"), ".command"))
+  lines <- readLines(made[1], encoding = "UTF-8")
+  expect_equal(lines[1], "#!/bin/bash")
+  expect_equal(lines[4], "'/Users/O'\\''Brien/R/bin/Rscript' -e 'kitsUI::run_kitsui()'")
+  skip_on_os("windows")
+  expect_equal(file.info(made[1])$mode, as.octmode("755"))
+})
+
+test_that("Linux .desktop launchers quote Exec and also go to the application menu", {
+  dir <- withr::local_tempdir()
+  menu <- withr::local_tempdir()
+  withr::local_envvar(XDG_DATA_HOME = menu)
+  made <- ktv_shortcuts_linux(ktv_shortcut_apps(windows = FALSE), "/opt/R 4.6/bin/Rscript", dir)
+  expect_equal(basename(made), c("kit-kitsui.desktop", "kit-kitjoin.desktop", "kit-update.desktop"))
+  expect_true(all(file.exists(file.path(menu, "applications", basename(made)))))
+  lines <- readLines(made[3], encoding = "UTF-8")
+  expect_true("Exec=\"/opt/R 4.6/bin/Rscript\" -e \"kitverse:::ktv_shortcut_update()\"" %in% lines)
+  expect_true("Terminal=true" %in% lines)
+  expect_match(lines[grepl("^Comment=", lines)], "\u7d42\u7aef\u6a5f\u8996\u7a97")
+})
+
+test_that("the install line fits the system", {
+  expect_match(ktv_install_line("Windows")$command, "^irm .*/windows/install.ps1 \\| iex$")
+  expect_match(ktv_install_line("Darwin")$command, "^curl -fsSL .*/unix/install.sh \\| bash$")
+  expect_match(ktv_install_line("Linux")$command, "^wget -qO- .*/unix/install.sh \\| bash$")
 })
