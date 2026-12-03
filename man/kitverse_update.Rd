@@ -25,6 +25,9 @@ package may need further packages, so this repeats until nothing is missing (at 
 the current R session has loaded.
 }
 \details{
+KIT packages older than the current KIT release (\code{\link[=kitverse_release]{kitverse_release()}}) also count as too old:
+they come from the release on GitHub when r-universe has not caught up yet.
+
 A freshly installed R has no personal package library yet; this creates it first
 (\code{R_LIBS_USER}).
 }

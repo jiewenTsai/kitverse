@@ -14,6 +14,9 @@
 #' `rounds` times). The installation runs in a separate R process, so it does not matter what
 #' the current R session has loaded.
 #'
+#' KIT packages older than the current KIT release ([kitverse_release()]) also count as too old:
+#' they come from the release on GitHub when r-universe has not caught up yet.
+#'
 #' A freshly installed R has no personal package library yet; this creates it first
 #' (`R_LIBS_USER`).
 #'
@@ -37,15 +40,17 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
       # Packages built by another R for this Mac (for example by Homebrew's R, which shares the
       # personal library): they can crash this R, so they are reinstalled from the binaries
       todo <- union(todo, ktv_foreign_built(req$pkg))
+      # KIT packages older than the KIT release on GitHub: the release is what the workshop uses,
+      # so they count as too old (a new release does not always raise kitverse's own version)
+      todo <- union(todo, ktv_behind_release(release))
     }
     if (all && i == 1) {
-      # Packages with a newer version in the repositories (kitverse itself too), and KIT packages
-      # older than the KIT release on GitHub. An R without pre-built packages (Homebrew's R on a
-      # Mac) would compile every one of them, so it updates only the KIT packages
+      # Packages with a newer version in the repositories (kitverse itself too). An R without
+      # pre-built packages (Homebrew's R on a Mac) would compile every one of them, so it updates
+      # only the KIT packages
       old <- tryCatch(rownames(utils::old.packages(repos = repos)), error = function(e) NULL)
       upd <- if (ktv_source_only_r()) c(KTV_KIT_PKGS, "kitverse") else c(req$pkg, "kitverse")
       todo <- union(todo, intersect(old, upd))
-      todo <- union(todo, ktv_behind_release(release))
     }
     todo <- setdiff(todo, done)
     if (length(todo) == 0) break

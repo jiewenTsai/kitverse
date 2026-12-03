@@ -19,3 +19,19 @@ test_that("packages built by another R on a Mac are found", {
   expect_length(ktv_foreign_built(pkgs, lib, "aarch64-apple-darwin20", "Darwin", TRUE), 0)
   expect_length(ktv_foreign_built(pkgs, lib, "x86_64-pc-linux-gnu", "Linux", FALSE), 0)
 })
+
+test_that("kitverse_update() installs KIT packages older than the release even without all = TRUE", {
+  got <- character(0)
+  testthat::local_mocked_bindings(
+    kitverse_requirements = function(...) data.frame(pkg = "kits", ok = TRUE, why = ""),
+    kitverse_release = function(...) data.frame(pkg = "kits", version = "9.9.9"),
+    ktv_behind_release = function(...) "kits",
+    ktv_foreign_built = function(...) character(0),
+    ktv_bundle_needed = function(release, repos, pkgs) pkgs,
+    ktv_bundle_install = function(pkgs, ...) got <<- c(got, pkgs),
+    ktv_install = function(pkgs, ...) got <<- c(got, pkgs),
+    kitverse_pandoc = function(...) invisible(NULL)
+  )
+  suppressMessages(kitverse_update(all = FALSE))
+  expect_equal(got, "kits")
+})

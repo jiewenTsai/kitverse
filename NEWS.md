@@ -1,3 +1,11 @@
+# kitverse 0.6.6
+
+* A fresh install got the KIT packages of r-universe even when the KIT release on GitHub was newer,
+  if kitverse itself had not changed (kit-2026.12.04: kits 0.26.2 and kitsUI 0.9.3 instead of
+  0.27.0 and 0.9.4; the checklist then said the release was newer). `kitverse_update()` now
+  counts KIT packages older than the release as too old, also without `all = TRUE`, so
+  `install.R` (step 2) installs them from the release.
+
 # kitverse 0.6.5
 
 * Windows installs CRAN packages from Posit Package Manager's binaries
