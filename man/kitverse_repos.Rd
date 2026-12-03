@@ -11,7 +11,8 @@ A named vector of URLs, ready for \code{install.packages(repos = )}.
 }
 \description{
 The KIT packages come from r-universe (\verb{https://jiewentsai.r-universe.dev}), everything else
-from CRAN; on Ubuntu and Debian, CRAN is replaced by Posit Package Manager's pre-built packages.
+from CRAN; on Windows, Ubuntu and Debian, CRAN is replaced by Posit Package Manager's
+pre-built packages.
 \code{options(kitverse.repo = )} replaces r-universe (for example with an offline repository at
 the workshop), and \code{options(kitverse.cran = )} replaces CRAN.
 }

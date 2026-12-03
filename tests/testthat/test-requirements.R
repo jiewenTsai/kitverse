@@ -43,14 +43,16 @@ test_that("kitverse_requirements() follows dependencies and flags missing and ol
   expect_match(req$why[3], "not installed")
 })
 
-test_that("ktv_default_cran() uses Posit Package Manager on Ubuntu only", {
-  skip_if_not(Sys.info()[["sysname"]] == "Linux")
+test_that("ktv_default_cran() uses Posit Package Manager on Windows and Ubuntu, CRAN on macOS", {
   f <- tempfile()
   writeLines(c('ID=ubuntu', 'VERSION_CODENAME=noble'), f)
-  expect_equal(ktv_default_cran(f), "https://packagemanager.posit.co/cran/__linux__/noble/latest")
+  expect_equal(ktv_default_cran(f, "Linux"),
+               "https://packagemanager.posit.co/cran/__linux__/noble/latest")
   writeLines(c('ID=fedora', 'VERSION_CODENAME='), f)
-  expect_equal(ktv_default_cran(f), "https://cloud.r-project.org")
-  expect_equal(ktv_default_cran(tempfile()), "https://cloud.r-project.org")
+  expect_equal(ktv_default_cran(f, "Linux"), "https://cloud.r-project.org")
+  expect_equal(ktv_default_cran(tempfile(), "Linux"), "https://cloud.r-project.org")
+  expect_equal(ktv_default_cran(f, "Windows"), "https://packagemanager.posit.co/cran/latest")
+  expect_equal(ktv_default_cran(f, "Darwin"), "https://cloud.r-project.org")
 })
 
 test_that("kitverse_repos() can be pointed at another repository", {

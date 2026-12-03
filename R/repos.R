@@ -4,11 +4,16 @@
 # go through the GitHub API (with 80 people in one room, remotes::install_github() runs into
 # GitHub's limit of 60 requests per hour). CRAN has no Linux binaries, and building RTMB from
 # source takes over ten minutes, so Ubuntu and Debian use Posit Package Manager's binaries.
+# Windows uses Posit Package Manager too: its Windows binaries are complete and follow CRAN's
+# source versions within a day, while CRAN's Windows binaries can lag for days (2026-12-03: haven
+# and xfun). macOS stays on CRAN: Posit Package Manager has about 2,700 fewer macOS binaries
+# (2026-12-03: shiny among them).
 
 #' The repositories packages are installed from
 #'
 #' The KIT packages come from r-universe (`https://jiewentsai.r-universe.dev`), everything else
-#' from CRAN; on Ubuntu and Debian, CRAN is replaced by Posit Package Manager's pre-built packages.
+#' from CRAN; on Windows, Ubuntu and Debian, CRAN is replaced by Posit Package Manager's
+#' pre-built packages.
 #' `options(kitverse.repo = )` replaces r-universe (for example with an offline repository at
 #' the workshop), and `options(kitverse.cran = )` replaces CRAN.
 #'
@@ -22,11 +27,12 @@ kitverse_repos <- function() {
   c(kitverse = kit, CRAN = cran)
 }
 
-#' The default CRAN: Posit Package Manager binaries on Ubuntu/Debian, CRAN elsewhere
+#' The default CRAN: Posit Package Manager binaries on Windows and Ubuntu/Debian, CRAN elsewhere
 #' @noRd
-ktv_default_cran <- function(os_release = "/etc/os-release") {
+ktv_default_cran <- function(os_release = "/etc/os-release", sysname = Sys.info()[["sysname"]]) {
   cran <- "https://cloud.r-project.org"
-  if (.Platform$OS.type != "unix" || Sys.info()[["sysname"]] != "Linux") return(cran)
+  if (identical(sysname, "Windows")) return("https://packagemanager.posit.co/cran/latest")
+  if (!identical(sysname, "Linux")) return(cran)
   if (!file.exists(os_release)) return(cran)
   rel <- readLines(os_release, warn = FALSE)
   get <- function(key) {

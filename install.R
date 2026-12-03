@@ -23,6 +23,10 @@
 local({
   kit <- Sys.getenv("KITVERSE_REPO", "https://jiewentsai.r-universe.dev")
   cran <- Sys.getenv("KITVERSE_CRAN", "https://cloud.r-project.org")
+  # Windows: Posit Package Manager's binaries follow CRAN's versions sooner than CRAN's own
+  if (.Platform$OS.type == "windows" && cran == "https://cloud.r-project.org") {
+    cran <- "https://packagemanager.posit.co/cran/latest"
+  }
   if (Sys.info()[["sysname"]] == "Linux" && file.exists("/etc/os-release") &&
       cran == "https://cloud.r-project.org") {
     rel <- readLines("/etc/os-release", warn = FALSE)

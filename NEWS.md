@@ -1,5 +1,10 @@
 # kitverse 0.6.5
 
+* Windows installs CRAN packages from Posit Package Manager's binaries
+  (`https://packagemanager.posit.co/cran/latest`), like Ubuntu: on 2026-12-03 they were complete
+  for what kitverse needs, while two of CRAN's Windows binaries (haven, xfun) were older than the
+  source. macOS stays on CRAN, whose macOS binaries are complete (Posit Package Manager lacks about
+  2,700, shiny among them).
 * Homebrew's R on a Mac has no pre-built packages, so every install and update compiled RTMB,
   stringi and the rest from source (the first run of the update shortcut took a long time). Now:
   * `unix/install.sh` looks for CRAN's R (R.framework) first, and when the only R is Homebrew's,
