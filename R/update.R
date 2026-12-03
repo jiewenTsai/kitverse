@@ -33,11 +33,18 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
   for (i in seq_len(rounds)) {
     req <- kitverse_requirements()
     todo <- req$pkg[!req$ok]
+    if (i == 1) {
+      # Packages built by another R for this Mac (for example by Homebrew's R, which shares the
+      # personal library): they can crash this R, so they are reinstalled from the binaries
+      todo <- union(todo, ktv_foreign_built(req$pkg))
+    }
     if (all && i == 1) {
       # Packages with a newer version in the repositories (kitverse itself too), and KIT packages
-      # older than the KIT release on GitHub
+      # older than the KIT release on GitHub. An R without pre-built packages (Homebrew's R on a
+      # Mac) would compile every one of them, so it updates only the KIT packages
       old <- tryCatch(rownames(utils::old.packages(repos = repos)), error = function(e) NULL)
-      todo <- union(todo, intersect(old, c(req$pkg, "kitverse")))
+      upd <- if (ktv_source_only_r()) c(KTV_KIT_PKGS, "kitverse") else c(req$pkg, "kitverse")
+      todo <- union(todo, intersect(old, upd))
       todo <- union(todo, ktv_behind_release(release))
     }
     todo <- setdiff(todo, done)
@@ -149,4 +156,34 @@ ktv_behind_release <- function(release, lib.loc = NULL) {
     is.na(have) || utils::compareVersion(have, release$version[i]) < 0
   }, logical(1))
   release$pkg[behind]
+}
+
+#' Whether this R installs every package from source (no pre-built packages)
+#'
+#' CRAN's R for macOS and Windows installs pre-built packages; Homebrew's R on a Mac (and an R
+#' built from source) has `.Platform$pkgType == "source"`, so RTMB, stringi and the rest are
+#' compiled, which takes minutes each. On Linux, Posit Package Manager serves pre-built packages
+#' as "source", so this is FALSE there.
+#' @noRd
+ktv_source_only_r <- function(sysname = Sys.info()[["sysname"]], pkg_type = .Platform$pkgType) {
+  sysname %in% c("Darwin", "Windows") && identical(pkg_type, "source")
+}
+
+#' Installed packages built by another R on this Mac (another platform string, for example
+#' Homebrew's "aarch64-apple-darwin24.4.0" against CRAN's "aarch64-apple-darwin20")
+#'
+#' Only on a Mac R with pre-built packages: Homebrew's R would otherwise rebuild what CRAN's R
+#' installed, and the other way round.
+#' @noRd
+ktv_foreign_built <- function(pkgs, lib.loc = NULL, platform = R.version$platform,
+                              sysname = Sys.info()[["sysname"]], source_only = ktv_source_only_r()) {
+  if (!identical(sysname, "Darwin") || source_only) return(character(0))
+  built <- vapply(pkgs, function(p) {
+    path <- system.file("DESCRIPTION", package = p, lib.loc = lib.loc)
+    if (!nzchar(path)) return(NA_character_)
+    b <- read.dcf(path, fields = "Built")[1, 1]
+    if (is.na(b)) NA_character_ else trimws(strsplit(b, ";", fixed = TRUE)[[1]][2])
+  }, character(1))
+  # A package without compiled code has no platform and works in any R
+  pkgs[!is.na(built) & nzchar(built) & built != platform]
 }

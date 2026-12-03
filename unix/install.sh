@@ -10,7 +10,8 @@
 # （Ubuntu 預設沒有 curl，所以用 wget；兩行做的事一樣。）
 #
 # 它做的事和 Windows 的 windows/install.ps1 一樣：
-# 1. 找電腦上的 R；沒有，或比 CRAN 的前一版還舊（套件庫不再替它編好套件），就裝最新版：
+# 1. 找電腦上的 R；沒有、比 CRAN 的前一版還舊（套件庫不再替它編好套件），或是 macOS 上
+#    Homebrew 的 R（沒有編好的套件，每個都要編譯），就裝最新版：
 #    macOS 用 CRAN 的官方安裝檔（Apple 晶片或 Intel），Ubuntu 用 CRAN 的 apt 套件庫，
 #    並裝好套件需要的系統函式庫。這一步會問一次電腦的密碼（輸入時畫面不會顯示）；
 # 2. 用這個 R 執行 kitverse 的 install.R：裝 kitverse 與它需要的套件（已編譯好的版本：
@@ -58,11 +59,12 @@ main() {
     if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
   }
 
-  # R 在哪裡：PATH 上的 Rscript，再看 macOS 的 R.framework 與 rig 裝的版本
+  # R 在哪裡：macOS 先找 CRAN 的 R（R.framework，套件有編好的版本），再找 PATH 上的 Rscript
+  # （可能是 Homebrew 的 R）與 rig 裝的版本
   find_rscript() {
     local c
-    for c in "$(command -v Rscript 2>/dev/null)" \
-             /Library/Frameworks/R.framework/Resources/bin/Rscript \
+    for c in /Library/Frameworks/R.framework/Resources/bin/Rscript \
+             "$(command -v Rscript 2>/dev/null)" \
              /usr/local/bin/Rscript /usr/bin/Rscript /opt/R/current/bin/Rscript; do
       if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; return 0; fi
     done
@@ -79,6 +81,10 @@ main() {
   }
 
   r_version() { "$1" -e 'cat(as.character(getRversion()))' 2>/dev/null; }
+  # macOS 上 Homebrew 的 R 沒有編好的套件（pkgType 是 source）：每個套件都要編譯，RTMB 就要十幾分鐘
+  r_source_only() {
+    [ "$os" = 'Darwin' ] && [ "$("$1" -e 'cat(.Platform$pkgType)' 2>/dev/null)" = 'source' ]
+  }
   r_new_enough() {
     [ "$("$1" -e "cat(getRversion() >= '$2' && getRversion() >= '4.2.0')" 2>/dev/null)" = 'TRUE' ]
   }
@@ -136,17 +142,21 @@ main() {
   local minimum rscript
   minimum="$(minimum_r)"
   rscript="$(find_rscript || true)"
-  if [ -n "$rscript" ] && [ -z "${KITVERSE_INSTALL_R:-}" ] && r_new_enough "$rscript" "$minimum"; then
+  if [ -n "$rscript" ] && [ -z "${KITVERSE_INSTALL_R:-}" ] && r_new_enough "$rscript" "$minimum" &&
+     ! r_source_only "$rscript"; then
     green "✔ 已經有 R $(r_version "$rscript")：$rscript"
   else
-    if [ -n "$rscript" ] && [ -z "${KITVERSE_INSTALL_R:-}" ]; then
+    if [ -n "$rscript" ] && [ -z "${KITVERSE_INSTALL_R:-}" ] && r_source_only "$rscript"; then
+      yellow "  這台電腦的 R 是 Homebrew 裝的（$rscript）：它沒有編好的套件，每個套件都要編譯，安裝和更新會很久。"
+      yellow '  現在另外裝 CRAN 的 R（Homebrew 的 R 不會動），桌面捷徑會用 CRAN 的 R。'
+    elif [ -n "$rscript" ] && [ -z "${KITVERSE_INSTALL_R:-}" ]; then
       yellow "  這台電腦的 R（$(r_version "$rscript")）太舊了：KIT 的套件需要 $minimum 以上，現在幫你裝新版。"
     elif [ -z "$rscript" ]; then
       yellow '  這台電腦還沒有 R，現在幫你裝。'
     fi
     if [ "$os" = 'Darwin' ]; then install_r_mac; else install_r_ubuntu; fi
     rscript="$(find_rscript || true)"
-    if [ -z "$rscript" ] || ! r_new_enough "$rscript" "$minimum"; then
+    if [ -z "$rscript" ] || ! r_new_enough "$rscript" "$minimum" || r_source_only "$rscript"; then
       fail 'R 裝好了，但找不到可以用的 Rscript'
     fi
     green "✔ R $(r_version "$rscript") 已安裝：$rscript"

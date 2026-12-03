@@ -1,3 +1,15 @@
+# kitverse 0.6.5
+
+* Homebrew's R on a Mac has no pre-built packages, so every install and update compiled RTMB,
+  stringi and the rest from source (the first run of the update shortcut took a long time). Now:
+  * `unix/install.sh` looks for CRAN's R (R.framework) first, and when the only R is Homebrew's,
+    it installs CRAN's R next to it (Homebrew's R is left alone); the shortcuts then use CRAN's R.
+  * `kitverse_check()` notes an R without pre-built packages on a Mac.
+  * `kitverse_update(all = TRUE)` (the update shortcut) on such an R updates only the KIT packages,
+    not every package with a newer version on CRAN.
+  * `kitverse_update()` reinstalls packages with compiled code that another R on the Mac built
+    (Homebrew's R and CRAN's R share the personal library), so CRAN's R does not load them.
+
 # kitverse 0.6.4
 
 * One-line install on macOS and Ubuntu, like Windows: `unix/install.sh` (macOS:

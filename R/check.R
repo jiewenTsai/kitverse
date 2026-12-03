@@ -63,6 +63,11 @@ ktv_check_items <- function(req = kitverse_requirements()) {
       ktv_item("R", "note", paste0(rv, ": older than CRAN's previous release (", rel[["oldrel"]],
                                    "), so updates have no pre-built packages; install the latest R ",
                                    "(on Windows: paste the install line again)"))
+    } else if (ktv_source_only_r() && Sys.info()[["sysname"]] == "Darwin") {
+      ktv_item("R", "note", paste0(rv, " from Homebrew (", R.home(), "): it has no pre-built ",
+                                   "packages, so installing and updating compile every package ",
+                                   "(RTMB alone takes over ten minutes); paste the install line ",
+                                   "again to add CRAN's R, the shortcuts then use it"))
     } else {
       ktv_item("R", "ok", as.character(rv))
     }
