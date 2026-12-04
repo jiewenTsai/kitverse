@@ -1,34 +1,34 @@
-Tag: kit-2026.12.04.4
+Tag: kit-2026.12.04.5
 Package: kitDesign
 Version: 0.8.0
 URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kitDesign_0.8.0.tar.gz
-Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.4/kitDesign_0.8.0.tar.gz
+Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.5/kitDesign_0.8.0.tar.gz
 Needs: R (>= 4.1.0), bslib (>= 0.11.0), grDevices, htmltools, shiny, utils
 
-Tag: kit-2026.12.04.4
+Tag: kit-2026.12.04.5
 Package: kits
-Version: 0.28.0
-URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kits_0.28.0.tar.gz
-Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.4/kits_0.28.0.tar.gz
+Version: 0.28.1
+URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kits_0.28.1.tar.gz
+Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.5/kits_0.28.1.tar.gz
 Needs: R (>= 4.1.0), RTMB, dplyr (>= 1.1.0), graphics, grDevices, htmlwidgets, plotly, purrr (>= 1.0.0), stats, tidyr (>= 1.3.0), tools, utils, vctrs (>= 0.6.0)
 
-Tag: kit-2026.12.04.4
+Tag: kit-2026.12.04.5
 Package: kitJoin
 Version: 0.11.2
 URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kitJoin_0.11.2.tar.gz
-Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.4/kitJoin_0.11.2.tar.gz
+Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.5/kitJoin_0.11.2.tar.gz
 Needs: R (>= 4.1.0), dplyr (>= 1.1.0), haven, jsonlite, htmltools, kitDesign (>= 0.8.0), labelled (>= 2.12.0), purrr, readr, readxl, shiny, stats, tibble, tidyr (>= 1.3.0), tools, utils, vctrs
 
-Tag: kit-2026.12.04.4
+Tag: kit-2026.12.04.5
 Package: kitsUI
-Version: 0.9.6
-URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kitsUI_0.9.6.tar.gz
-Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.4/kitsUI_0.9.6.tar.gz
-Needs: R (>= 4.1.0), bslib (>= 0.11.0), dplyr (>= 1.1.0), haven, kitDesign (>= 0.8.0), kits (>= 0.28.0), lavaan, plotly, psych, purrr, readr, shiny, stats, tibble, tools, utils, vctrs, zip
+Version: 0.9.7
+URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kitsUI_0.9.7.tar.gz
+Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.5/kitsUI_0.9.7.tar.gz
+Needs: R (>= 4.1.0), bslib (>= 0.11.0), dplyr (>= 1.1.0), haven, kitDesign (>= 0.8.0), kits (>= 0.28.1), lavaan, plotly, psych, purrr, readr, shiny, stats, tibble, tools, utils, vctrs, zip
 
-Tag: kit-2026.12.04.4
+Tag: kit-2026.12.04.5
 Package: kitverse
 Version: 0.6.6
 URL: https://raw.githubusercontent.com/jiewenTsai/kitverse/kit-release/kitverse_0.6.6.tar.gz
-Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.4/kitverse_0.6.6.tar.gz
+Mirror: https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.04.5/kitverse_0.6.6.tar.gz
 Needs: R (>= 4.1.0), bslib (>= 0.11.0), cli, httpuv, kitDesign (>= 0.8.0), kitJoin (>= 0.11.2), kits (>= 0.26.2), kitsUI (>= 0.9.3), rmarkdown, shiny, tools, utils
