@@ -1,6 +1,7 @@
 # What a workshop participant does, on a clean runner: install R, run install.R (packages from
 # r-universe and CRAN, no GitHub API), then kitverse_check() really starts both apps.
-# Run it by hand (Actions → install-test → Run workflow) after r-universe has built new versions.
+# Run it by hand (Actions → install-test → Run workflow) after a new KIT release. Also on Windows:
+# one click of the update shortcut from old versions, and run.bat of kitsUI and kitJoin.
 on:
   workflow_dispatch:
 
@@ -108,3 +109,110 @@ jobs:
             "$($f.Name): started on port $port"
             $port++
           }
+
+  # A computer set up for an earlier workshop: old KIT packages from r-universe, or kitverse 1.0.0
+  # from the first KIT release. One click of the update shortcut ("KIT 工具更新") should bring every
+  # KIT package to the version in the current KIT release. Runs the shortcut's command up to twice
+  # and says how many clicks it took; fails when two were not enough, or when kitverse 1.0.0 or
+  # later needed two.
+  windows-update:
+    runs-on: windows-latest
+    name: update shortcut from ${{ matrix.start }} (Windows)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [r-universe, kitverse-1.0.0]
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: false
+
+      - name: Old versions
+        shell: Rscript {0}
+        run: |
+          lib <- Sys.getenv("R_LIBS_USER")
+          dir.create(lib, recursive = TRUE, showWarnings = FALSE)
+          .libPaths(c(lib, .libPaths()))
+          repos <- c(kitverse = "https://jiewentsai.r-universe.dev", CRAN = "https://cloud.r-project.org")
+          install.packages("kitverse", lib = lib, repos = repos)
+          if ("${{ matrix.start }}" == "kitverse-1.0.0") {
+            f <- file.path(tempdir(), "kitverse_1.0.0.tar.gz")
+            download.file("https://github.com/jiewenTsai/kitverse/releases/download/kit-2026.12.07/kitverse_1.0.0.tar.gz",
+                          f, mode = "wb")
+            install.packages(f, lib = lib, repos = NULL, type = "source")
+          }
+          ip <- installed.packages(lib)
+          print(ip[grep("^kit", rownames(ip)), "Version"])
+
+      - name: Click the update shortcut (its command), at most twice
+        shell: Rscript {0}
+        run: |
+          rel <- read.dcf(url("https://raw.githubusercontent.com/jiewenTsai/kitverse/main/bundle/kit-bundle.dcf"),
+                          c("Tag", "Package", "Version"))
+          versions <- function() vapply(rel[, "Package"], function(p) {
+            path <- system.file("DESCRIPTION", package = p)
+            if (nzchar(path)) read.dcf(path, "Version")[1, 1] else NA_character_
+          }, character(1))
+          rscript <- file.path(R.home("bin"), "Rscript.exe")
+          for (click in 1:2) {
+            cat("\n==== click", click, "====\n")
+            status <- system2(rscript, c("-e", shQuote("kitverse:::ktv_shortcut_update()")), stdin = "")
+            have <- versions()
+            print(data.frame(package = rel[, "Package"], release = rel[, "Version"], installed = have))
+            if (all(!is.na(have) & have == rel[, "Version"])) break
+          }
+          cat("\nKIT release", rel[1, "Tag"], ": up to date after", click, "click(s); last status", status, "\n")
+          if (!all(!is.na(have) & have == rel[, "Version"])) stop("not up to date after two clicks")
+          if ("${{ matrix.start }}" != "r-universe" && click > 1) stop("kitverse 1.0.0 or later needed two clicks")
+
+  # What a Windows participant does with an app on its own: download the ZIP of main from GitHub,
+  # unzip it and double-click run.bat. A fresh R (only base packages): run.bat installs everything,
+  # the KIT packages from the KIT release (not install_github()), and starts the app.
+  windows-runbat:
+    runs-on: windows-latest
+    name: run.bat of ${{ matrix.app }} (Windows)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [kitsUI, kitJoin]
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: false
+
+      - name: Download the ZIP, double-click run.bat, wait for the app
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'app.zip'
+          Invoke-WebRequest "https://github.com/jiewenTsai/${{ matrix.app }}/archive/refs/heads/main.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'app')
+          $dir = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'app') | Select-Object -First 1).FullName
+          "APPDIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $out = Join-Path $env:RUNNER_TEMP 'out.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'err.txt'
+          $p = Start-Process cmd.exe -ArgumentList '/c', 'run.bat' -WorkingDirectory $dir -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          $url = $null
+          foreach ($i in 1..450) {
+            Start-Sleep 2
+            $m = Select-String -Path $err, $out -Pattern 'Listening on (http\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
+            if ($p.HasExited) { break }
+          }
+          if ($url) { $code = (Invoke-WebRequest $url -UseBasicParsing).StatusCode; "app at $url answered $code" }
+          Get-Process Rscript, R -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $url) { Get-Content $out, $err -Tail 60; throw "the app did not start" }
+
+      - name: The KIT packages came from the KIT release
+        shell: Rscript {0}
+        run: |
+          log <- list.files(Sys.getenv("APPDIR"), "_log\\.txt$", full.names = TRUE)
+          x <- readLines(log, encoding = "UTF-8")
+          writeLines(x)
+          # 原文：從 GitHub 的 KIT release 下載 / 原始碼（install_github() 的備援）
+          stopifnot(any(grepl("KIT release 下載", x)), !any(grepl("原始碼", x)))
+          for (p in c("kitDesign", "kits")) if (nzchar(system.file(package = p))) cat(p, as.character(packageVersion(p)), "\n")
