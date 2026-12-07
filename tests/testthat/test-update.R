@@ -167,3 +167,11 @@ test_that("old packages are compared with the pre-built versions where R install
   expect_equal(ktv_old_type("win.binary"), "binary")
   expect_equal(ktv_old_type("source"), "source")
 })
+
+test_that("the window an app runs in: black on Windows, Terminal elsewhere; no Next line under Rscript", {
+  # 原文：黑色視窗 | 終端機視窗
+  expect_equal(ktv_app_window(TRUE), "黑色視窗")
+  expect_equal(ktv_app_window(FALSE), "終端機視窗")
+  msgs <- testthat::capture_messages(ktv_print_update(data.frame(pkg = character(), why = character())))
+  expect_false(any(grepl("Next:", msgs, fixed = TRUE)))   # tests run non-interactively, like Rscript
+})

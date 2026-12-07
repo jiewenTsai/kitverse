@@ -117,13 +117,14 @@ ktv_update_result <- function(req, release, lib.loc = NULL) {
 ktv_print_update <- function(out) {
   if (nrow(out) == 0) {
     ktv_say("\u2714 All packages are installed and up to date.")
-    ktv_say("Next: kitverse::kitverse_check()")
+    # The installer and the update shortcut (Rscript) check the computer themselves
+    if (interactive()) ktv_say("Next: kitverse::kitverse_check()")
     return(invisible(TRUE))
   }
   ktv_say("\u2716 ", nrow(out), " package", if (nrow(out) > 1) "s", " did not update:")
   for (i in seq_len(nrow(out))) ktv_say("  ", out$pkg[i], ": ", out$why[i])
-  # 原文：請關掉所有 KIT app 的黑色視窗，再更新一次（按「KIT 工具更新」，或執行 kitverse::kitverse_update()）。
-  ktv_say("\u8acb\u95dc\u6389\u6240\u6709 KIT app \u7684\u9ed1\u8272\u8996\u7a97\uff0c\u518d\u66f4\u65b0\u4e00\u6b21\uff08\u6309\u300cKIT \u5de5\u5177\u66f4\u65b0\u300d\uff0c\u6216\u57f7\u884c kitverse::kitverse_update()\uff09\u3002")
+  # 原文：請關掉所有 KIT app 的 | ，再更新一次（按「KIT 工具更新」，或執行 kitverse::kitverse_update()）。
+  ktv_say("\u8acb\u95dc\u6389\u6240\u6709 KIT app \u7684", ktv_app_window(), "\uff0c\u518d\u66f4\u65b0\u4e00\u6b21\uff08\u6309\u300cKIT \u5de5\u5177\u66f4\u65b0\u300d\uff0c\u6216\u57f7\u884c kitverse::kitverse_update()\uff09\u3002")
   # 原文：還是不行的話，請把這個視窗截圖給助教。
   ktv_say("\u9084\u662f\u4e0d\u884c\u7684\u8a71\uff0c\u8acb\u628a\u9019\u500b\u8996\u7a97\u622a\u5716\u7d66\u52a9\u6559\u3002")
   invisible(FALSE)

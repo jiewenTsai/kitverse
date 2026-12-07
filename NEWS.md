@@ -1,3 +1,11 @@
+# kitverse 1.0.4
+
+* The one-line installer's steps are in Chinese, like the rest of the installation.
+* `kitverse_update()` prints "Next: kitverse::kitverse_check()" only in an interactive R: the
+  installer and the update shortcut check the computer themselves right after.
+* On macOS and Linux the update shortcut and its messages say 「終端機視窗」, not 「黑色視窗」
+  (that is the Windows console). The Chinese README says so too.
+
 # kitverse 1.0.3
 
 * On a Mac or Windows with CRAN's R, the update compares with the pre-built versions, which it

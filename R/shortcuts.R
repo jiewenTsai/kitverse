@@ -72,11 +72,17 @@ kitverse_shortcuts <- function(dir = NULL) {
   invisible(made)
 }
 
+#' The window an app runs in: black on Windows, the Terminal window on macOS and Linux
+#' @noRd
+ktv_app_window <- function(windows = .Platform$OS.type == "windows") {
+  # 原文：黑色視窗 | 終端機視窗
+  if (windows) "\u9ed1\u8272\u8996\u7a97" else "\u7d42\u7aef\u6a5f\u8996\u7a97"
+}
+
 #' The shortcuts: file name (Chinese), the R code Rscript runs, the tooltip
 #' @noRd
 ktv_shortcut_apps <- function(windows = .Platform$OS.type == "windows") {
-  # 原文：黑色視窗 | 終端機視窗
-  window <- if (windows) "\u9ed1\u8272\u8996\u7a97" else "\u7d42\u7aef\u6a5f\u8996\u7a97"
+  window <- ktv_app_window(windows)
   # 原文：雙擊開啟；關掉 | 就會關閉 app
   app_tip <- paste0("\u96d9\u64ca\u958b\u555f\uff1b\u95dc\u6389", window, "\u5c31\u6703\u95dc\u9589 app")
   list(
@@ -123,8 +129,8 @@ ktv_shortcut_update <- function() {
     say("\u6309 Enter \u95dc\u9589\u9019\u500b\u8996\u7a97\u3002")
     return(wait())
   }
-  # 原文：== KIT 工具更新（請先關掉所有 KIT app 的黑色視窗）
-  say("== KIT \u5de5\u5177\u66f4\u65b0\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 KIT app \u7684\u9ed1\u8272\u8996\u7a97\uff09")
+  # 原文：== KIT 工具更新（請先關掉所有 KIT app 的 | ）
+  say("== KIT \u5de5\u5177\u66f4\u65b0\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 KIT app \u7684", ktv_app_window(), "\uff09")
   # 原文：== 1/2 更新 kitverse
   say("== 1/2 \u66f4\u65b0 kitverse")
   repos <- kitverse_repos()

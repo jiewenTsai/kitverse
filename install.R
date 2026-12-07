@@ -52,7 +52,8 @@ local({
   }
   lib <- .libPaths()[1]
 
-  message("== 1/4 Installing kitverse (the first time takes about 3-10 minutes; please keep R open)")
+  # "== 1/4 Installing kitverse (the first time takes about 3-10 minutes; keep this window open)" in Chinese
+  message("== 1/4 \u5b89\u88dd kitverse\uff08\u7b2c\u4e00\u6b21\u7d04 3\u201310 \u5206\u9418\uff0c\u8acb\u4e0d\u8981\u95dc\u6389\u9019\u500b\u8996\u7a97\uff09")
   have <- tryCatch(as.character(utils::packageVersion("kitverse")), error = function(e) NA_character_)
   ap <- tryCatch(utils::available.packages(repos = repos), error = function(e) NULL)
   latest <- if (!is.null(ap) && "kitverse" %in% rownames(ap)) ap["kitverse", "Version"] else NA_character_
@@ -70,7 +71,8 @@ local({
   newer <- function(a, b) !is.na(a) && (is.na(b) || package_version(a) > package_version(b))
   # Unless r-universe has a newer one; never an older one than the one installed
   if (!is.na(rel_kv) && !newer(latest, rel_kv) && newer(rel_kv, have)) {
-    message("   Installing the KIT release ", rel[1, "Tag"], " from GitHub")
+    # "Installing the KIT release <tag> from GitHub" in Chinese
+    message("   \u5f9e GitHub \u5b89\u88dd KIT \u7684\u767c\u884c\u7248 ", rel[1, "Tag"])
     # The packages they need (from CRAN), then the five KIT packages in order
     items <- trimws(unlist(strsplit(paste(rel[, "Needs"][!is.na(rel[, "Needs"])], collapse = ","), ",")))
     items <- items[nzchar(items)]
@@ -109,7 +111,8 @@ local({
       if (fetch(c(rel[i, "URL"], rel[i, "Mirror"]), dest)) {
         files <- c(files, dest)
       } else {
-        message("   \u2716 could not download ", rel[i, "Package"], " ", rel[i, "Version"])
+        # "could not download <pkg> <version>" in Chinese
+        message("   \u2716 \u4e0b\u8f09\u4e0d\u5230 ", rel[i, "Package"], " ", rel[i, "Version"])
       }
     }
     if (length(files) > 0) install.packages(files, lib = lib, repos = NULL, type = "source")
@@ -118,25 +121,32 @@ local({
     path <- file.path(lib, "kitverse", "DESCRIPTION")
     now <- if (file.exists(path)) read.dcf(path, "Version")[1, 1] else NA_character_
     if (newer(rel_kv, now)) {
-      message("   \u2716 kitverse ", rel_kv, " did not install from GitHub; trying r-universe")
+      # "kitverse <version> did not install from GitHub; trying r-universe" in Chinese
+      message("   \u2716 kitverse ", rel_kv, " \u5f9e GitHub \u88dd\u4e0d\u4e0a\uff0c\u6539\u5f9e r-universe \u88dd")
       if (newer(latest, now)) install.packages("kitverse", lib = lib, repos = repos)
     }
   } else if (newer(latest, have)) {
     # Only when the repository has a newer kitverse (a newer one installed from GitHub stays)
     install.packages("kitverse", lib = lib, repos = repos)
   } else {
-    message("   kitverse ", have, " is already installed (the repository has ", latest, ")")
+    # "kitverse <have> is already installed (the repository has <latest>)" in Chinese
+    message("   kitverse ", have, " \u5df2\u7d93\u88dd\u597d\u4e86\uff08\u5957\u4ef6\u5eab\u88e1\u662f ", latest, "\uff09")
   }
   if (!requireNamespace("kitverse", quietly = TRUE)) {
-    stop("kitverse was not installed. Check the internet connection and paste the line again; ",
-         "if it still fails, send a screenshot to the workshop assistants.", call. = FALSE)
+    # "kitverse was not installed. Check the internet connection and paste the line again;
+    # if it still fails, send a screenshot to the workshop assistants." in Chinese
+    stop("kitverse \u6c92\u6709\u88dd\u597d\u3002\u8acb\u78ba\u8a8d\u7db2\u8def\u9023\u7dda\uff0c\u518d\u8cbc\u4e00\u6b21\u90a3\u4e00\u884c\uff1b",
+         "\u9084\u662f\u4e0d\u884c\u7684\u8a71\uff0c\u8acb\u628a\u9019\u500b\u8996\u7a97\u622a\u5716\u7d66\u5de5\u4f5c\u574a\u52a9\u6559\u3002", call. = FALSE)
   }
-  message("== 2/4 Updating packages that are too old")
+  # "== 2/4 Updating packages that are too old"
+  message("== 2/4 \u66f4\u65b0\u592a\u820a\u7684\u5957\u4ef6")
   kitverse::kitverse_update()
-  message("== 3/4 Checking this computer")
+  # "== 3/4 Checking this computer"
+  message("== 3/4 \u6aa2\u67e5\u9019\u53f0\u96fb\u8166")
   kitverse::kitverse_check()
   if ("kitverse_shortcuts" %in% getNamespaceExports("kitverse")) {
-    message("== 4/4 Desktop shortcuts")
+    # "== 4/4 Desktop shortcuts"
+    message("== 4/4 \u684c\u9762\u6377\u5f91")
     kitverse::kitverse_shortcuts()
   }
 })
