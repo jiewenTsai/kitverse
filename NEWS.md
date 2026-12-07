@@ -6,6 +6,8 @@
 * README: the manual install installs kitverse alone (`dependencies = FALSE`) and lets
   `kitverse_update()` install the rest, from Posit Package Manager on Windows and Ubuntu. A note
   for Ubuntu in WSL.
+* Remotes point at kitDesign 0.11.1 (`jiewenTsai/kitDesign@v0.11.1`), the same tag as kitsUI and
+  kitJoin.
 
 # kitverse 1.0.3
 
