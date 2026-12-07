@@ -37,8 +37,10 @@
     Say '  請把這個視窗的畫面截圖給工作坊助教。' 'Red'
   }
 
-  # R 安裝在哪裡：先看登錄檔（R 安裝程式寫的「目前版本」），再看常見的資料夾
-  function Find-Rscript {
+  # 這台電腦上所有的 R：登錄檔（R 安裝程式寫的「目前版本」）和常見的資料夾，新的版本在前。
+  # 不先用登錄檔的：裝了好幾個 R 時，登錄檔可能還指著舊的（例如 4.5.3，資料夾裡有 4.6.2），
+  # 開始功能表的 R 是新的，兩邊會各裝一份套件。kitsUI、kitJoin 的 scripts/find_r.ps1 用同一套規則。
+  function Find-AllRscript {
     $dirs = @()
     foreach ($hive in 'HKCU:', 'HKLM:') {
       $key = "$hive\SOFTWARE\R-core\R"
@@ -49,17 +51,27 @@
     }
     foreach ($root in "$env:ProgramFiles\R", "$env:LOCALAPPDATA\Programs\R") {
       if (Test-Path $root) {
-        # 只看 R-4.5.3 這種資料夾（同一層可能有 bin 之類的別的資料夾），新的版本先
+        # 只看 R-4.5.3 這種資料夾（同一層可能有 bin 之類的別的資料夾）
         $dirs += Get-ChildItem $root -Directory |
           Where-Object { $_.Name -match '^R-\d+\.\d+(\.\d+)?$' } |
-          Sort-Object { [version]($_.Name -replace '^R-', '') } -Descending |
           ForEach-Object { $_.FullName }
       }
     }
-    foreach ($d in $dirs) {
+    # 版本看資料夾名稱（R-4.6.2）；名稱看不出版本的（自訂的安裝位置）排最後
+    $found = foreach ($d in ($dirs | Select-Object -Unique)) {
       $exe = Join-Path $d 'bin\Rscript.exe'
-      if (Test-Path $exe) { return $exe }
+      if (Test-Path $exe) {
+        $leaf = Split-Path $d -Leaf
+        $v = if ($leaf -match '^R-(\d+\.\d+(\.\d+)?)$') { [version]$Matches[1] } else { [version]'0.0' }
+        [pscustomobject]@{ Path = $exe; Version = $v }
+      }
     }
+    return @($found | Sort-Object Version -Descending | Select-Object -ExpandProperty Path -Unique)
+  }
+
+  function Find-Rscript {
+    $all = Find-AllRscript
+    if ($all.Count -gt 0) { return $all[0] }
     return $null
   }
 
@@ -104,6 +116,8 @@
   $rscript = Find-Rscript
   if ($rscript -and -not $env:KITVERSE_INSTALL_R -and (Test-RNewEnough $rscript $minimum)) {
     Say "✔ 已經有 R $(Get-RVersion $rscript)：$rscript" 'Green'
+    $count = (Find-AllRscript).Count
+    if ($count -gt 1) { Say "  （這台電腦有 $count 個 R，用最新的這一個；桌面捷徑也會用它）" }
   } else {
     if ($rscript -and -not $env:KITVERSE_INSTALL_R) {
       Say "  這台電腦的 R（$(Get-RVersion $rscript)）太舊了：KIT 的套件需要 $minimum 以上。" 'Yellow'

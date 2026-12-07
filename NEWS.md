@@ -5,6 +5,16 @@
   installer and the update shortcut check the computer themselves right after.
 * On macOS and Linux the update shortcut and its messages say 「終端機視窗」, not 「黑色視窗」
   (that is the Windows console). The Chinese README says so too.
+* `windows/install.ps1` uses the newest R on the computer when there is more than one, and says so.
+  Before, it took the R in the registry, which can be an older R (a computer with R 4.5.3 and
+  4.6.2 used 4.5.3, and its shortcuts too).
+* README: the manual install installs kitverse alone (`dependencies = FALSE`) and lets
+  `kitverse_update()` install the rest, from Posit Package Manager on Windows. Linux uses the
+  `source()` line: R installs kitverse from source there and needs its packages first. A note
+  for Ubuntu in WSL.
+* Remotes point at kitDesign 0.11.1 (`jiewenTsai/kitDesign@v0.11.1`), the same tag as kitsUI and
+  kitJoin.
+* Remotes point at kits 1.0.2 (`jiewenTsai/kits@v1.0.2`).
 
 # kitverse 1.0.3
 

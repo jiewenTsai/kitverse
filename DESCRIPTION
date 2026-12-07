@@ -33,8 +33,8 @@ Suggests:
     testthat (>= 3.0.0),
     withr
 Remotes:
-    jiewenTsai/kits@v1.0.0,
-    jiewenTsai/kitDesign@v0.11.0,
+    jiewenTsai/kits@v1.0.2,
+    jiewenTsai/kitDesign@v0.11.1,
     jiewenTsai/kitsUI,
     jiewenTsai/kitJoin
 Additional_repositories: https://jiewentsai.r-universe.dev

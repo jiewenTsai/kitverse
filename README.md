@@ -77,14 +77,21 @@ Windows and macOS need no Rtools or Xcode: every package comes pre-built. RStudi
 needed either (the apps save plots as PNG).
 
 <details>
-<summary>Without source(): install by hand</summary>
+<summary>Without source(): install by hand (Windows and macOS)</summary>
 
 ```r
-install.packages("kitverse", repos = c("https://jiewentsai.r-universe.dev",
-                                       "https://cloud.r-project.org"))
-kitverse::kitverse_update()   # update packages that are too old
+install.packages("kitverse", repos = "https://jiewentsai.r-universe.dev", dependencies = FALSE)
+kitverse::kitverse_update()   # install the packages it needs, update those that are too old
 kitverse::kitverse_check()    # check this computer
 ```
+
+The first line installs only kitverse. `kitverse_update()` then installs everything else from the
+same places as the install line: pre-built packages from Posit Package Manager on Windows, CRAN on
+macOS. (Installing the other packages straight from CRAN can find a Windows pre-built version a
+day or two behind its source; R then compiles it with Rtools, or installs the older one.)
+
+On Linux this does not work: R installs kitverse from source there, and refuses to while the
+packages it needs are missing. Use the `source()` line above instead.
 
 The first time a freshly installed R installs packages, it asks whether to use a "personal library":
 answer Yes both times.
@@ -99,6 +106,10 @@ library is missing, run what it says, for example:
 ```bash
 sudo apt install libuv1
 ```
+
+**Ubuntu in WSL (on Windows)**: the same line works. The apps open in the Windows browser (from
+kitDesign 0.11.1). If no browser opens, copy the address the terminal shows after
+`Listening on` (for example `http://127.0.0.1:4321`) into the Windows browser.
 </details>
 
 ## Use
@@ -178,7 +189,7 @@ source("D:/kitverse-repo/install.R")
 - Packages come from r-universe (<https://jiewentsai.r-universe.dev>): a CRAN-like repository with
   pre-built Windows and macOS packages that does not go through the GitHub API (with 80 people in one room,
   `remotes::install_github()` runs into GitHub's limit of 60 requests per hour).
-- `Remotes:` must point at the same kitDesign tag as kitsUI and kitJoin (now `jiewenTsai/kitDesign@v0.11.0`),
-  and kits at the same tag as kitsUI (now `jiewenTsai/kits@v1.0.0`);
+- `Remotes:` must point at the same kitDesign tag as kitsUI and kitJoin (now `jiewenTsai/kitDesign@v0.11.1`),
+  and kits at the same tag as kitsUI (now `jiewenTsai/kits@v1.0.2`);
   two different refs for one package make pak stop with "dependency conflict".
 - R code must be ASCII: write symbols such as ✔ as `"\u2714"`.
