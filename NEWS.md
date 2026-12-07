@@ -1,3 +1,8 @@
+# kitverse (development version)
+
+* The installers' closing message and the README say three desktop shortcuts, not two: the
+  third is 「KIT 工具更新」.
+
 # kitverse 1.0.4
 
 * The one-line installer's steps are in Chinese, like the rest of the installation.
