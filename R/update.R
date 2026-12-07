@@ -71,8 +71,6 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
   req <- kitverse_requirements()
   if (all(req$ok)) {
     ktv_say("\u2714 All packages are installed.")
-    # Saving plots as html needs pandoc; a computer with only R has none
-    kitverse_pandoc()
     ktv_say("Next: kitverse::kitverse_check()")
   } else {
     bad <- req[!req$ok, , drop = FALSE]

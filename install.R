@@ -9,9 +9,8 @@
 #    macOS, so no Rtools or Xcode; on Ubuntu/Debian, pre-built from Posit Package Manager);
 #    when r-universe is behind the KIT release on GitHub (bundle/kit-bundle.dcf), the KIT
 #    packages come from that release instead (they are plain R, so no Rtools either);
-# 3. updates packages that are installed but too old, installs pandoc when R has none (saving
-#    plots needs it), then checks this computer (it saves one file of each kind and really
-#    starts kitsUI and kitJoin);
+# 3. updates packages that are installed but too old, then checks this computer (it saves one
+#    file of each kind and really starts kitsUI and kitJoin);
 # 4. puts a shortcut for each app on the desktop (kitverse_shortcuts(); Windows, macOS, Ubuntu).
 #
 # windows/install.ps1 (Windows) and unix/install.sh (macOS, Ubuntu) also install R first, then run

@@ -29,8 +29,7 @@ test_that("kitverse_update() installs KIT packages older than the release even w
     ktv_foreign_built = function(...) character(0),
     ktv_bundle_needed = function(release, repos, pkgs) pkgs,
     ktv_bundle_install = function(pkgs, ...) got <<- c(got, pkgs),
-    ktv_install = function(pkgs, ...) got <<- c(got, pkgs),
-    kitverse_pandoc = function(...) invisible(NULL)
+    ktv_install = function(pkgs, ...) got <<- c(got, pkgs)
   )
   suppressMessages(kitverse_update(all = FALSE))
   expect_equal(got, "kits")

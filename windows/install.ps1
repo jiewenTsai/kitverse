@@ -9,7 +9,7 @@
 #    最新版 R 的官方安裝檔，靜默安裝（舊的 R 留著不刪），桌面捷徑會改用新的 R
 #    （如果 Windows 問「是否允許變更」，按「是」）；
 # 2. 用這個 R 執行 kitverse 的 install.R：裝 kitverse 與它需要的套件（r-universe 已編譯好的版本，
-#    不用 Rtools）、裝 pandoc、檢查這台電腦（真的開一次兩個 app）；
+#    不用 Rtools）、檢查這台電腦（真的開一次兩個 app）；
 # 3. install.R 最後在桌面建捷徑（kitverse_shortcuts()）：兩個 app 各一個，雙擊就開，不需要 RStudio；
 #    另一個「KIT 工具更新」雙擊就把套件更新到最新版。
 #
@@ -117,7 +117,7 @@
     Say "✔ R $(Get-RVersion $rscript) 已安裝：$rscript" 'Green'
   }
 
-  # 2. 套件、pandoc、檢查、桌面捷徑（install.R）
+  # 2. 套件、檢查、桌面捷徑（install.R）
   Say ''
   Say '== 安裝 KIT 的套件（第一次約 3-10 分鐘，請不要關掉這個視窗）' 'Cyan'
   $src = $installR -replace '\\', '/'

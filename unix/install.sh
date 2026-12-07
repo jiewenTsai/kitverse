@@ -15,7 +15,7 @@
 #    macOS 用 CRAN 的官方安裝檔（Apple 晶片或 Intel），Ubuntu 用 CRAN 的 apt 套件庫，
 #    並裝好套件需要的系統函式庫。這一步會問一次電腦的密碼（輸入時畫面不會顯示）；
 # 2. 用這個 R 執行 kitverse 的 install.R：裝 kitverse 與它需要的套件（已編譯好的版本：
-#    macOS 從 r-universe，Ubuntu 從 Posit Package Manager）、裝 pandoc、檢查這台電腦；
+#    macOS 從 r-universe，Ubuntu 從 Posit Package Manager）、檢查這台電腦；
 # 3. install.R 最後在桌面建捷徑（kitverse_shortcuts()）：兩個 app 各一個，雙擊就開；
 #    另一個「KIT 工具更新」雙擊就把套件更新到最新版。
 #
@@ -162,7 +162,7 @@ main() {
     green "✔ R $(r_version "$rscript") 已安裝：$rscript"
   fi
 
-  # 2. 套件、pandoc、檢查、桌面捷徑（install.R）。標準輸入接到終端機（不是這個腳本）
+  # 2. 套件、檢查、桌面捷徑（install.R）。標準輸入接到終端機（不是這個腳本）
   say ''
   cyan '== 安裝 KIT 的套件（第一次約 3-10 分鐘，請不要關掉這個視窗）'
   "$rscript" -e "source('$install_r_url')" </dev/null || fail '安裝套件時出了問題（看上面的紅字）'

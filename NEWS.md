@@ -1,3 +1,16 @@
+# kitverse 1.0.0
+
+* Needs kits 1.0.0, kitsUI 1.0.0, kitJoin 1.0.0 and kitDesign 0.11.0. `Remotes:` now points at
+  `jiewenTsai/kits@v1.0.0` (the same tag as kitsUI) and `jiewenTsai/kitDesign@v0.11.0` (the same tag
+  as kitsUI and kitJoin).
+* `kitverse_check()` saves the test plot the way kitsUI 1.0 does: a ggplot drawn to PNG with ragg.
+  Before, it called `kits::kits_save_plot()`, which kits 1.0 removed, so the check said
+  "plot (HTML)" failed.
+* No more pandoc: kitsUI 1.0 saves every plot as PNG and kitJoin saves no plots, so nothing needs
+  pandoc. `kitverse_pandoc()` is gone, `kitverse_update()` no longer installs pandoc, and
+  `kitverse_check()` no longer has the "Pandoc" and "PNG plots (optional) / webshot2" items.
+  kitverse no longer needs rmarkdown.
+
 # kitverse 0.6.6
 
 * A fresh install got the KIT packages of r-universe even when the KIT release on GitHub was newer,

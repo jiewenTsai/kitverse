@@ -130,24 +130,8 @@ ktv_check_items <- function(req = kitverse_requirements()) {
     }
   }
 
-  # Pandoc: kitsUI's plot downloads (one html file) need it
-  out[[length(out) + 1]] <- if (ktv_pandoc_found()) {
-    ktv_item("Pandoc", "ok", ktv_pandoc_dir())
-  } else {
-    ktv_item("Pandoc", "fail",
-             "not found: plots cannot be downloaded\n    \u2192 run kitverse::kitverse_pandoc()")
-  }
-
   # Saving every kind of file the apps offer, in a separate R
   if (nrow(bad) == 0) out[[length(out) + 1]] <- ktv_check_saving()
-
-  # Optional: kits::kits_save_plot(png = ) takes a browser screenshot (not used by the apps)
-  out[[length(out) + 1]] <- if (nzchar(system.file(package = "webshot2"))) {
-    ktv_item("PNG plots (optional)", "ok", "webshot2 installed")
-  } else {
-    ktv_item("PNG plots (optional)", "note",
-             "kits_save_plot(png = ) also needs webshot2 and Chrome; the apps do not use it")
-  }
 
   tmp <- tempdir()
   probe <- tempfile("kitverse-", tmpdir = tmp)
@@ -216,7 +200,7 @@ ktv_log_errors <- function(lines, n = 8) {
 
 #' Save one file of each kind the apps offer, in a separate R
 #'
-#' The plot is saved the way kitsUI does it (kits::kits_save_plot(), one html file); tables as
+#' The plot is saved the way kitsUI 1.0 does it (a ggplot drawn to PNG with ragg); tables as
 #' CSV (readr, as Excel reads it), csv.gz, SAV (haven) and zip (zip).
 #' @noRd
 ktv_check_saving <- function() {
@@ -232,10 +216,13 @@ ktv_check_saving <- function() {
     "  ok <- tryCatch({ force(expr); TRUE }, error = function(e) { cat('FAIL', label, ':', conditionMessage(e), '\\n'); FALSE })",
     "  if (ok) cat('OK', label, '\\n')",
     "}",
-    "try_save('plot (HTML)', {",
-    "  f <- file.path(dir, 'plot.html')",
-    "  kits::kits_save_plot(plotly::plot_ly(df, x = ~id, y = ~score, type = 'scatter', mode = 'lines'), f)",
-    "  stopifnot(file.size(f) > 1e6, !dir.exists(file.path(dir, 'plot_files')))",
+    "try_save('plot (PNG)', {",
+    "  f <- file.path(dir, 'plot.png')",
+    "  g <- ggplot2::ggplot(df, ggplot2::aes(id, score)) + ggplot2::geom_line()",
+    "  ragg::agg_png(f, width = 800, height = 500, res = 100)",
+    "  print(g)",
+    "  grDevices::dev.off()",
+    "  stopifnot(file.size(f) > 1000)",
     "})",
     "try_save('CSV', readr::write_excel_csv(df, file.path(dir, 'a.csv')))",
     "try_save('csv.gz', readr::write_csv(df, file.path(dir, 'a.csv.gz')))",
@@ -250,8 +237,7 @@ ktv_check_saving <- function() {
     ktv_item("Saving files", "ok", paste(trimws(ok), collapse = ", "))
   } else {
     if (length(fail) == 0) fail <- ktv_log_errors(lines)
-    hint <- if (any(grepl("pandoc", fail))) "\n    \u2192 run kitverse::kitverse_pandoc()" else ""
-    ktv_item("Saving files", "fail", paste0(paste(trimws(fail), collapse = "\n    "), hint))
+    ktv_item("Saving files", "fail", paste(trimws(fail), collapse = "\n    "))
   }
 }
 
