@@ -25,7 +25,7 @@ plus every package they need (about 90). RStudio is not needed.
    ```
 
 3. Wait until it finishes (5–15 minutes the first time). If Windows asks to allow changes, choose Yes.
-4. Shortcuts appear on the desktop, named in Chinese: one for kitsUI and one for kitJoin.
+4. Three shortcuts appear on the desktop, named in Chinese: one for kitsUI, one for kitJoin and one for updating (step 5).
    Double-click one to start that app; no RStudio needed. A black window stays open while the app runs;
    closing it stops the app.
 5. **Updating**: double-click the third shortcut ("KIT tools update", in Chinese) after closing the apps.
