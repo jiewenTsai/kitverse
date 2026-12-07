@@ -1,3 +1,14 @@
+# kitverse (development version)
+
+* `windows/install.ps1` uses the newest R on the computer when there is more than one, and says so.
+  Before, it took the R in the registry, which can be an older R (a computer with R 4.5.3 and
+  4.6.2 used 4.5.3, and its shortcuts too).
+* README: the manual install installs kitverse alone (`dependencies = FALSE`) and lets
+  `kitverse_update()` install the rest, from Posit Package Manager on Windows and Ubuntu. A note
+  for Ubuntu in WSL.
+* Remotes point at kitDesign 0.11.1 (`jiewenTsai/kitDesign@v0.11.1`), the same tag as kitsUI and
+  kitJoin.
+
 # kitverse 1.0.3
 
 * On a Mac or Windows with CRAN's R, the update compares with the pre-built versions, which it

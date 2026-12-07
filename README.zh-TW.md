@@ -72,11 +72,12 @@ Windows 與 macOS 不用裝 Rtools 或 Xcode：所有套件都是編好的版本
 <summary>不想用 source()：自己裝</summary>
 
 ```r
-install.packages("kitverse", repos = c("https://jiewentsai.r-universe.dev",
-                                       "https://cloud.r-project.org"))
-kitverse::kitverse_update()   # 更新太舊的套件
+install.packages("kitverse", repos = "https://jiewentsai.r-universe.dev", dependencies = FALSE)
+kitverse::kitverse_update()   # 裝它需要的套件、更新太舊的套件
 kitverse::kitverse_check()    # 檢查這台電腦
 ```
+
+第一行只裝 kitverse。`kitverse_update()` 再從和安裝那一行一樣的地方裝其他套件：Windows 和 Ubuntu 用 Posit Package Manager 編好的版本，macOS 用 CRAN。（其他套件直接從 CRAN 裝的話，CRAN 的 Windows 安裝檔有時比原始碼晚一兩天，R 會用 Rtools 編譯，或裝舊一版。）
 
 剛裝好的 R 第一次安裝套件時，會問要不要用「個人的套件資料夾」（personal library）：兩次都回答「是／Yes」。
 </details>
@@ -89,6 +90,8 @@ kitverse::kitverse_check()    # 檢查這台電腦
 ```bash
 sudo apt install libuv1
 ```
+
+**WSL 裡的 Ubuntu（Windows 上）**：同一行就可以。app 會在 Windows 的瀏覽器打開（kitDesign 0.11.1 起）。沒有打開的話，把終端機 `Listening on` 後面的網址（例如 `http://127.0.0.1:4321`）貼到 Windows 的瀏覽器。
 </details>
 
 ## 使用
@@ -150,7 +153,7 @@ source("D:/kitverse-repo/install.R")
   會有一個 NOTE「Namespaces in Imports field not imported from」：這是故意的。Imports 只是讓這些套件被裝好。
 - 套件從 r-universe（<https://jiewentsai.r-universe.dev>）裝：像 CRAN 一樣的套件庫，有 Windows、macOS 編好的
   版本，而且不經過 GitHub API（80 人在同一個會場用 `remotes::install_github()` 時，GitHub 每小時 60 次的限制會被用完）。
-- `Remotes:` 的 kitDesign 要和 kitsUI、kitJoin 指向同一個 tag（現在是 `jiewenTsai/kitDesign@v0.11.0`），
+- `Remotes:` 的 kitDesign 要和 kitsUI、kitJoin 指向同一個 tag（現在是 `jiewenTsai/kitDesign@v0.11.1`），
   kits 要和 kitsUI 指向同一個 tag（現在是 `jiewenTsai/kits@v1.0.0`）：
   同一個套件有兩個不同的來源時，pak 會停在「dependency conflict」。
 - R 程式碼只能用 ASCII：✔ 這類符號要寫成 `"\u2714"`。
