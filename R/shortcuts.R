@@ -130,17 +130,21 @@ ktv_shortcut_update <- function() {
   repos <- kitverse_repos()
   have <- ktv_installed_version("kitverse")
   latest <- ktv_repo_version("kitverse", repos)
-  # When r-universe lags, the KIT release on GitHub may have a newer kitverse: take the newer one,
-  # so step 2 runs the new kitverse and one click updates everything
+  # kitverse from the KIT release on GitHub first (r-universe can lag by hours), so step 2 runs the
+  # new kitverse and one click updates everything; from r-universe when it has a newer one, or
+  # when the release could not be installed. Never an older one than the one installed
   release <- kitverse_release()
   in_release <- if (!is.null(release) && "kitverse" %in% release$pkg) {
     release$version[release$pkg == "kitverse"]
   } else NA_character_
   newer <- function(a, b) !is.na(a) && (is.na(b) || package_version(a) > package_version(b))
-  # Only when newer (a newer one installed from GitHub is not replaced by an older one)
-  if (newer(in_release, latest) && newer(in_release, have)) {
+  if (!is.na(in_release) && !newer(latest, in_release) && newer(in_release, have)) {
     ktv_bundle_install("kitverse", release, lib = ktv_user_library(), cran = repos[["CRAN"]])
-  } else if (is.na(have) || newer(latest, have)) {
+    now <- ktv_installed_version("kitverse")
+    if (newer(in_release, now) && newer(latest, now)) {
+      ktv_install("kitverse", lib = ktv_user_library(), repos = repos)
+    }
+  } else if (newer(latest, have)) {
     ktv_install("kitverse", lib = ktv_user_library(), repos = repos)
   } else {
     # 原文： 已經是最新版

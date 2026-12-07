@@ -1,0 +1,60 @@
+# Make a KIT release by itself: every 15 minutes (and on a push to main), compare the versions on
+# main of the five KIT repositories with bundle/kit-bundle.dcf. When one changed, build the five
+# tarballs, publish the GitHub release kit-<date>, and commit the new bundle/kit-bundle.dcf to main.
+# Installers, the update shortcut and run.bat then take the new versions from GitHub at once,
+# without waiting for r-universe (which can lag by hours).
+#
+# Run it by hand (Actions -> kit-release -> Run workflow) to publish now; "force" publishes even
+# when no version changed.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  push:
+    branches: [main]
+    paths: [DESCRIPTION]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish even when no version changed"
+        type: boolean
+        default: false
+
+name: kit-release.yaml
+
+permissions:
+  contents: write
+
+# One release at a time
+concurrency:
+  group: kit-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - name: Build and publish the KIT release (when a version changed)
+        id: release
+        run: Rscript tools/release_bundle.R ${{ inputs.force && ' ' || '--if-changed' }}
+
+      - name: Commit the new list
+        if: steps.release.outputs.released == 'true'
+        run: |
+          git config user.name "kitverse"
+          git config user.email "kitverse@users.noreply.github.com"
+          git add bundle/kit-bundle.dcf
+          git commit -m "KIT release ${{ steps.release.outputs.tag }}"
+          git pull --rebase --quiet origin main
+          git push origin HEAD:main

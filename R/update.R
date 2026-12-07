@@ -14,8 +14,9 @@
 #' `rounds` times). The installation runs in a separate R process, so it does not matter what
 #' the current R session has loaded.
 #'
-#' KIT packages older than the current KIT release ([kitverse_release()]) also count as too old:
-#' they come from the release on GitHub when r-universe has not caught up yet.
+#' KIT packages older than the current KIT release ([kitverse_release()]) also count as too old.
+#' The KIT packages come from that release on GitHub first (r-universe can lag by hours); from
+#' r-universe only when it has a newer version, or when the release could not be installed.
 #'
 #' A freshly installed R has no personal package library yet; this creates it first
 #' (`R_LIBS_USER`).
@@ -62,14 +63,26 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
     ktv_say(if (length(again) > 0) "Trying again: " else "Installing or updating ",
             length(todo), " package", if (length(todo) > 1) "s", ": ", paste(todo, collapse = ", "))
     ktv_say("(the first time can take a few minutes; please keep R open)")
-    # KIT packages that r-universe does not have yet in the release's version: from GitHub
-    from_github <- ktv_bundle_needed(release, repos, intersect(todo, KTV_KIT_PKGS))
+    # KIT packages: from the KIT release on GitHub (unless r-universe has a newer one). Only the
+    # first try; a package the release did not install is tried from r-universe the next time
+    from_github <- ktv_from_release(release, repos, intersect(todo, KTV_KIT_PKGS))
+    from_github <- from_github[is.na(tries[from_github])]
+    fallback <- intersect(todo, release$pkg)
+    fallback <- fallback[!is.na(tries[fallback])]
+    # ... but never an older version than the one installed
+    skip <- fallback[!vapply(fallback, ktv_repo_is_newer, logical(1), repos = repos)]
+    if (length(fallback) > 0) {
+      ktv_say("Trying r-universe for: ", paste(fallback, collapse = ", "))
+    }
+    if (length(skip) > 0) {
+      ktv_say("(r-universe has no newer version of ", paste(skip, collapse = ", "), ")")
+    }
     # The other packages first (CRAN, r-universe), so the KIT packages from GitHub find the
     # versions they need when they are installed
-    rest <- setdiff(todo, from_github)
+    rest <- setdiff(todo, c(from_github, skip))
     if (length(rest) > 0) ktv_install(rest, lib = lib, repos = repos, quiet = quiet)
     if (length(from_github) > 0) {
-      ktv_say("r-universe is behind; installing from the KIT release on GitHub: ",
+      ktv_say("Installing from the KIT release ", release$tag[1], " on GitHub: ",
               paste(from_github, collapse = ", "))
       ktv_bundle_install(from_github, release, lib = lib, cran = repos[["CRAN"]], quiet = quiet)
     }
@@ -191,6 +204,15 @@ ktv_r_supported <- function(rv, oldrel) {
 ktv_rscript <- function() {
   exe <- if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
   file.path(R.home("bin"), exe)
+}
+
+#' Whether the repositories have a newer version of a package than the one installed (or it is
+#' not installed and they have it)
+#' @noRd
+ktv_repo_is_newer <- function(pkg, repos, lib.loc = NULL) {
+  repo <- ktv_repo_version(pkg, repos)
+  have <- ktv_installed_version(pkg, lib.loc)
+  !is.na(repo) && (is.na(have) || utils::compareVersion(repo, have) > 0)
 }
 
 #' Print one line (message(), so suppressMessages() can hide it)

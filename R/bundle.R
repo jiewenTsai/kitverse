@@ -1,7 +1,9 @@
-# The KIT release on GitHub: a fallback for when r-universe lags behind
+# The KIT release on GitHub: where the KIT packages come from first
 #
 # r-universe rebuilds the KIT packages after each push, but it can lag by hours, and once (2026-11-04)
-# its own deploy step failed and it stopped updating for two days. A KIT release is one GitHub release
+# its own deploy step failed and it stopped updating for two days. So the KIT packages come from the
+# KIT release, and from r-universe only when it has a newer version or the release cannot be
+# downloaded. A KIT release is one GitHub release
 # of the kitverse repository with the five KIT packages as source tarballs, listed in
 # bundle/kit-bundle.dcf (package, version, download address, and the other packages it needs). All
 # five are plain R (no compiled code), so a source tarball installs on Windows and macOS without
@@ -47,19 +49,20 @@ kitverse_release <- function(url = ktv_bundle_url()) {
              tag = ifelse(is.na(d[, "Tag"]), "", d[, "Tag"]), stringsAsFactors = FALSE)
 }
 
-#' The KIT packages whose repository version is older than the release (or missing there)
+#' The KIT packages to install from the release: those the release has in the same or a newer
+#' version than the repositories (or the repositories do not have)
 #'
 #' @param release kitverse_release(); repos the repositories (r-universe first)
 #' @return The package names, in install order
 #' @noRd
-ktv_bundle_needed <- function(release, repos, pkgs = release$pkg) {
+ktv_from_release <- function(release, repos, pkgs = release$pkg) {
   if (is.null(release)) return(character(0))
   ap <- tryCatch(suppressWarnings(utils::available.packages(repos = repos)), error = function(e) NULL)
   lag <- vapply(pkgs, function(p) {
     rel <- release$version[release$pkg == p]
     if (length(rel) == 0) return(FALSE)
     have <- if (!is.null(ap) && p %in% rownames(ap)) ap[p, "Version"] else NA_character_
-    is.na(have) || utils::compareVersion(have, rel) < 0
+    is.na(have) || utils::compareVersion(have, rel) <= 0
   }, logical(1))
   intersect(release$pkg, pkgs[lag])
 }

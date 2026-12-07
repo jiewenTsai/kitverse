@@ -126,9 +126,11 @@ run_kitjoin()       # 資料處理工具（kitJoin 的函式）
 
 ## 工作坊前：確保每個人都是同樣的版本
 
-安裝指令從 r-universe 拿 KIT 的套件。r-universe 在每次推上 GitHub 後會重建，但可能落後（曾經它自己的發布步驟出錯，兩天沒有更新）。所以另外有一個 **KIT release**：kitverse 的一個 GitHub release，放五個 KIT 套件，清單在 `bundle/kit-bundle.dcf`。安裝指令、`kitverse_update()` 與 `kitverse_check()` 會拿 r-universe 和它比；r-universe 落後時，KIT 的套件改從 release 裝。KIT 的套件都是純 R，不需要 Rtools；它們用到的其他套件照樣從 CRAN 裝預先建好的版本。
+KIT 的套件從 **KIT release** 裝：kitverse 的一個 GitHub release，放五個 KIT 套件，清單在 `bundle/kit-bundle.dcf`。安裝指令、「KIT 工具更新」捷徑、`kitverse_update()`，以及 kitsUI、kitJoin 的 run.bat，都先從它裝 KIT 的套件；只有 r-universe 的版本比較新，或 release 下載不到時，才改用 r-universe。r-universe 在每次推上 GitHub 後會重建，但可能落後幾個小時（曾經它自己的發布步驟出錯，兩天沒有更新）。KIT 的套件都是純 R，不需要 Rtools；它們用到的其他套件照樣從 CRAN 裝預先建好的版本。release 的下載不經過 GitHub API，不會碰到每小時 60 次的限制。
 
-1. **大約一週前**：把要用的版本推上 GitHub，在 kitverse 資料夾執行 `Rscript tools/release_bundle.R kit-2026.12.01`，再推 `bundle/kit-bundle.dcf`。
+GitHub Action `kit-release` 會自己做 release：每 15 分鐘比一次五個套件 main 上的版本和 `bundle/kit-bundle.dcf`；有一個不同，就發布 `kit-<日期>`，並把新的清單 commit 到 main。所以版本推上 main 後，大約 15 分鐘內每個人都裝得到。要馬上發布：Actions → kit-release → Run workflow。
+
+1. **大約一週前**：把要用的版本推上 main，等 `kit-release` 跑完（或自己執行 `Rscript tools/release_bundle.R`，再推 `bundle/kit-bundle.dcf`）。
 2. **兩天前**：執行 `Rscript tools/check_versions.R`。每個 KIT 套件一列，列出 GitHub、r-universe、release 與這台電腦的版本；每一列都要是 `ok`。
 3. **現場一開始**：每個人跑 `kitverse::kitverse_check()`。「KIT release」那一行會寫 `current (kit-2026.12.01)`，或列出哪些落後；投影片上放這個標籤。
 

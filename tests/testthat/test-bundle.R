@@ -20,21 +20,25 @@ test_that("kitverse_release() reads the list; a missing list gives NULL", {
   expect_null(kitverse_release(file.path(tempdir(), "no-such-list.dcf")))
 })
 
-test_that("only KIT packages the repository has in an older version come from the release", {
+test_that("KIT packages come from the release unless the repository has a newer version", {
   f <- write_release(withr::local_tempfile(fileext = ".dcf"),
                      c(kitDesign = "0.8.0", kits = "0.26.1", kitJoin = "0.11.1"))
   rel <- kitverse_release(f)
   repo <- withr::local_tempdir()
   contrib <- file.path(repo, "src", "contrib")
   dir.create(contrib, recursive = TRUE)
-  write.dcf(data.frame(Package = c("kitDesign", "kits"), Version = c("0.8.0", "0.26.0")),
+  write.dcf(data.frame(Package = c("kitDesign", "kits", "kitJoin"), Version = c("0.8.0", "0.26.0", "0.12.0")),
             file.path(contrib, "PACKAGES"))
   # file:///C:/... on Windows (file://C:/... cannot be read), file:///tmp/... elsewhere
   repos <- c(kitverse = paste0("file:///", sub("^/", "", normalizePath(repo, winslash = "/"))))
-  # kits is behind (0.26.0 < 0.26.1), kitJoin is missing; kitDesign is current
-  expect_equal(ktv_bundle_needed(rel, repos), c("kits", "kitJoin"))
-  expect_equal(ktv_bundle_needed(rel, repos, "kitDesign"), character(0))
-  expect_equal(ktv_bundle_needed(NULL, repos), character(0))
+  # kitDesign is the same (release first), kits is behind (0.26.0 < 0.26.1); kitJoin is newer
+  # in the repository (0.12.0 > 0.11.1)
+  expect_equal(ktv_from_release(rel, repos), c("kitDesign", "kits"))
+  expect_equal(ktv_from_release(rel, repos, "kitJoin"), character(0))
+  expect_equal(ktv_from_release(NULL, repos), character(0))
+  # A package the repository does not have comes from the release
+  write.dcf(data.frame(Package = "kitDesign", Version = "0.8.0"), file.path(contrib, "PACKAGES"))
+  expect_equal(ktv_from_release(rel, repos), c("kitDesign", "kits", "kitJoin"))
 })
 
 test_that("the check line says whether the KIT packages are the current release", {

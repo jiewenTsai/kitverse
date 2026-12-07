@@ -5,10 +5,10 @@
 # It does three things:
 # 1. creates the personal package library (a freshly installed R has none, and
 #    install.packages() then asks questions or fails);
-# 2. installs kitverse and every package it needs from r-universe (pre-built on Windows and
-#    macOS, so no Rtools or Xcode; on Ubuntu/Debian, pre-built from Posit Package Manager);
-#    when r-universe is behind the KIT release on GitHub (bundle/kit-bundle.dcf), the KIT
-#    packages come from that release instead (they are plain R, so no Rtools either);
+# 2. installs the KIT packages from the KIT release on GitHub (bundle/kit-bundle.dcf; they are
+#    plain R, so no Rtools or Xcode), and the packages they need from CRAN (pre-built on Windows
+#    and macOS; on Ubuntu/Debian, pre-built from Posit Package Manager). r-universe is used when
+#    it has a newer kitverse, or when the release cannot be downloaded (it can lag by hours);
 # 3. updates packages that are installed but too old, then checks this computer (it saves one
 #    file of each kind and really starts kitsUI and kitJoin);
 # 4. puts a shortcut for each app on the desktop (kitverse_shortcuts(); Windows, macOS, Ubuntu).
@@ -56,7 +56,7 @@ local({
   have <- tryCatch(as.character(utils::packageVersion("kitverse")), error = function(e) NA_character_)
   ap <- tryCatch(utils::available.packages(repos = repos), error = function(e) NULL)
   latest <- if (!is.null(ap) && "kitverse" %in% rownames(ap)) ap["kitverse", "Version"] else NA_character_
-  # The KIT release on GitHub: used when r-universe has not caught up with it yet
+  # The KIT release on GitHub: the KIT packages come from it first
   bundle <- Sys.getenv("KITVERSE_BUNDLE",
                        "https://raw.githubusercontent.com/jiewenTsai/kitverse/main/bundle/kit-bundle.dcf")
   rel <- tryCatch({
@@ -68,9 +68,9 @@ local({
     rel[rel[, "Package"] == "kitverse", "Version"]
   } else NA_character_
   newer <- function(a, b) !is.na(a) && (is.na(b) || package_version(a) > package_version(b))
-  if (newer(rel_kv, latest) && newer(rel_kv, have)) {
-    message("   r-universe has kitverse ", latest, "; installing the KIT release ",
-            rel[1, "Tag"], " from GitHub")
+  # Unless r-universe has a newer one; never an older one than the one installed
+  if (!is.na(rel_kv) && !newer(latest, rel_kv) && newer(rel_kv, have)) {
+    message("   Installing the KIT release ", rel[1, "Tag"], " from GitHub")
     # The packages they need (from CRAN), then the five KIT packages in order
     items <- trimws(unlist(strsplit(paste(rel[, "Needs"][!is.na(rel[, "Needs"])], collapse = ","), ",")))
     items <- items[nzchar(items)]
@@ -113,16 +113,13 @@ local({
       }
     }
     if (length(files) > 0) install.packages(files, lib = lib, repos = NULL, type = "source")
-    # Say plainly when a package did not change (a download failed, or an app still had it open)
-    for (i in seq_len(nrow(rel))) {
-      path <- file.path(lib, rel[i, "Package"], "DESCRIPTION")
-      v <- if (file.exists(path)) read.dcf(path, "Version")[1, 1] else NA_character_
-      if (is.na(v) || package_version(v) < package_version(rel[i, "Version"])) {
-        message("   \u2716 ", rel[i, "Package"], " is ", if (is.na(v)) "not installed" else v,
-                ", the release has ", rel[i, "Version"], ". Close every KIT app window ",
-                "(the black windows) and paste the install line again; if it still fails, ",
-                "send a screenshot to the workshop assistants.")
-      }
+    # kitverse did not install from the release (the download failed, or an app still had it
+    # open): from r-universe, when it has a newer one. Step 2 tries the other KIT packages again
+    path <- file.path(lib, "kitverse", "DESCRIPTION")
+    now <- if (file.exists(path)) read.dcf(path, "Version")[1, 1] else NA_character_
+    if (newer(rel_kv, now)) {
+      message("   \u2716 kitverse ", rel_kv, " did not install from GitHub; trying r-universe")
+      if (newer(latest, now)) install.packages("kitverse", lib = lib, repos = repos)
     }
   } else if (newer(latest, have)) {
     # Only when the repository has a newer kitverse (a newer one installed from GitHub stays)

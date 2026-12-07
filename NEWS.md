@@ -9,8 +9,18 @@
     versions they need.
   * `kitverse_update()` loads all of kitverse first, so installing a new kitverse in the middle of
     an update no longer breaks the rest of it.
-  * The update shortcut takes kitverse from the KIT release on GitHub when it is newer than the one
-    on r-universe, so step 2 runs the new kitverse.
+  * The update shortcut takes kitverse from the KIT release on GitHub first, so step 2 runs the
+    new kitverse.
+* The KIT packages come from the KIT release on GitHub first, not from r-universe, which can lag
+  by hours. r-universe is used when it has a newer version, or when the release did not install
+  (on the second try). It never replaces an installed KIT package with an older one. This holds
+  for the install line, the update shortcut and `kitverse_update()`; run.bat of kitsUI and kitJoin
+  1.0.1 does the same.
+* The GitHub Action `kit-release` makes the KIT release by itself: every 15 minutes it compares the
+  versions on main of the five KIT repositories with `bundle/kit-bundle.dcf`, and when one changed
+  it publishes the release and commits the new list. `tools/release_bundle.R` gains `--if-changed`
+  and `--dry-run`, adds `.2`, `.3`, ... to a tag that is taken, and pushes with `GH_TOKEN` in
+  Actions.
 * At the end, `kitverse_update()` lists each package that did not update (installed version and
   what is needed), and says in Chinese to close every KIT app window and update again. The update
   shortcut then says the update is not finished instead of "更新完成".

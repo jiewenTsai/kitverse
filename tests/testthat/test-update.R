@@ -34,7 +34,7 @@ test_that("kitverse_update() installs KIT packages older than the release even w
     kitverse_release = function(...) data.frame(pkg = "kits", version = "9.9.9", tag = "kit-test"),
     ktv_behind_release = function(...) if (length(got) == 0) "kits" else character(0),
     ktv_foreign_built = function(...) character(0),
-    ktv_bundle_needed = function(release, repos, pkgs) pkgs,
+    ktv_from_release = function(release, repos, pkgs) pkgs,
     ktv_bundle_install = function(pkgs, ...) got <<- c(got, pkgs),
     ktv_install = function(pkgs, ...) got <<- c(got, pkgs)
   )
@@ -82,12 +82,55 @@ test_that("CRAN packages are installed before the KIT packages from the release"
                                                      have = c(NA, "0.9.9"), ok = FALSE, why = "x"),
     kitverse_release = function(...) NULL,
     ktv_foreign_built = function(...) character(0),
-    ktv_bundle_needed = function(release, repos, pkgs) intersect(pkgs, "kitsUI"),
+    ktv_from_release = function(release, repos, pkgs) intersect(pkgs, "kitsUI"),
     ktv_bundle_install = function(pkgs, ...) order <<- c(order, paste("release", pkgs)),
     ktv_install = function(pkgs, ...) order <<- c(order, paste("cran", pkgs))
   )
   suppressMessages(kitverse_update(rounds = 1))
   expect_equal(order, c("cran ragg", "release kitsUI"))
+})
+
+test_that("a KIT package comes from the release first, then from r-universe", {
+  got <- character(0)
+  testthat::local_mocked_bindings(
+    kitverse_requirements = fake_req(function() FALSE),
+    kitverse_release = function(...) data.frame(pkg = "kits", version = "1.0.0", tag = "kit-test"),
+    ktv_behind_release = function(...) "kits",
+    ktv_foreign_built = function(...) character(0),
+    ktv_from_release = function(release, repos, pkgs) pkgs,
+    ktv_repo_is_newer = function(...) TRUE,
+    ktv_bundle_install = function(pkgs, ...) got <<- c(got, paste("release", pkgs)),
+    ktv_install = function(pkgs, ...) got <<- c(got, paste("r-universe", pkgs))
+  )
+  msgs <- testthat::capture_messages(kitverse_update(rounds = 4))
+  expect_equal(got, c("release kits", "r-universe kits"))
+  expect_true(any(grepl("Trying r-universe for: kits", msgs)))
+})
+
+test_that("the r-universe fallback never installs an older version than the one installed", {
+  got <- character(0)
+  testthat::local_mocked_bindings(
+    kitverse_requirements = fake_req(function() FALSE),
+    kitverse_release = function(...) data.frame(pkg = "kits", version = "1.0.0", tag = "kit-test"),
+    ktv_behind_release = function(...) "kits",
+    ktv_foreign_built = function(...) character(0),
+    ktv_from_release = function(release, repos, pkgs) pkgs,
+    ktv_repo_is_newer = function(...) FALSE,
+    ktv_bundle_install = function(pkgs, ...) got <<- c(got, paste("release", pkgs)),
+    ktv_install = function(pkgs, ...) got <<- c(got, paste("r-universe", pkgs))
+  )
+  msgs <- testthat::capture_messages(res <- kitverse_update(rounds = 4))
+  expect_equal(got, "release kits")
+  expect_false(attr(res, "complete"))
+  expect_true(any(grepl("r-universe has no newer version of kits", msgs)))
+})
+
+test_that("ktv_repo_is_newer() compares the repository with the installed version", {
+  testthat::local_mocked_bindings(ktv_repo_version = function(pkg, repos) c(a = "1.1", b = "1.0", c = NA)[[pkg]],
+                                  ktv_installed_version = function(pkg, lib.loc) c(a = "1.0", b = "1.0", c = "1.0")[[pkg]])
+  expect_true(ktv_repo_is_newer("a", NULL))
+  expect_false(ktv_repo_is_newer("b", NULL))
+  expect_false(ktv_repo_is_newer("c", NULL))
 })
 
 test_that("ktv_update_result() lists packages behind the KIT release too", {

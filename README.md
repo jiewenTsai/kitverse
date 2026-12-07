@@ -139,15 +139,22 @@ Windows) or Ctrl+C.
 
 ## Before a workshop: everyone gets the same versions
 
-The install line takes the KIT packages from r-universe, which rebuilds them after each push but can
-lag behind (once its own deploy step failed and it stopped updating for two days). So there is also a
-**KIT release**: one GitHub release of kitverse with the five KIT packages, listed in
-`bundle/kit-bundle.dcf`. The install line, `kitverse_update()` and `kitverse_check()` compare r-universe
-with it and take the KIT packages from the release whenever r-universe is behind. The KIT packages are
-plain R, so this needs no Rtools; their other packages still come pre-built from CRAN.
+The KIT packages come from the **KIT release**: one GitHub release of kitverse with the five KIT
+packages, listed in `bundle/kit-bundle.dcf`. The install line, the update shortcut,
+`kitverse_update()` and run.bat of kitsUI and kitJoin take the KIT packages from it first, and from
+r-universe only when r-universe has a newer version or the release cannot be downloaded. r-universe
+rebuilds after each push but can lag by hours (once its own deploy step failed and it stopped
+updating for two days). The KIT packages are plain R, so this needs no Rtools; their other packages
+still come pre-built from CRAN. Release downloads do not go through the GitHub API, so its limit of
+60 requests an hour does not apply.
 
-1. **About a week before**: push the versions to ship, then in the kitverse folder
-   `Rscript tools/release_bundle.R kit-2026.12.01` and push `bundle/kit-bundle.dcf`.
+The GitHub Action `kit-release` makes the release by itself: every 15 minutes it compares the
+versions on main of the five repositories with `bundle/kit-bundle.dcf`; when one changed, it
+publishes `kit-<date>` and commits the new list to main. So a version pushed to main reaches
+everyone within about 15 minutes. To publish at once: Actions → kit-release → Run workflow.
+
+1. **About a week before**: push the versions to ship to main and wait for the `kit-release` run
+   (or run `Rscript tools/release_bundle.R` by hand and push `bundle/kit-bundle.dcf`).
 2. **Two days before**: `Rscript tools/check_versions.R`. One row per KIT package with the version on
    GitHub, r-universe, the release and this computer; every row should say `ok`.
 3. **At the start**: everyone runs `kitverse::kitverse_check()`. The line "KIT release" says
