@@ -161,3 +161,9 @@ test_that("only the copy R loads counts as old (an older copy in R's own library
   expect_equal(ktv_old_loaded(NULL, c(user, sys)), character())
   expect_equal(ktv_old_loaded(op[0, , drop = FALSE], c(user, sys)), character())
 })
+
+test_that("old packages are compared with the pre-built versions where R installs those", {
+  expect_equal(ktv_old_type("mac.binary.big-sur-arm64"), "binary")
+  expect_equal(ktv_old_type("win.binary"), "binary")
+  expect_equal(ktv_old_type("source"), "source")
+})

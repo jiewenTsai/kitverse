@@ -1,3 +1,10 @@
+# kitverse 1.0.3
+
+* On a Mac or Windows with CRAN's R, the update compares with the pre-built versions, which it
+  installs. A package whose source is newer than its pre-built version (CRAN builds the binaries a
+  day or two later; openssl 3.0.0 against 2.6.0) was installed again, the same version, on every
+  update.
+
 # kitverse 1.0.2
 
 * The update shortcut ("KIT 工具更新") and `kitverse_update(all = TRUE)` no longer reinstall

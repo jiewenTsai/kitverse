@@ -267,8 +267,20 @@ ktv_foreign_built <- function(pkgs, lib.loc = NULL, platform = R.version$platfor
 #' update, and installed again each time.
 #' @noRd
 ktv_old_packages <- function(repos, lib = .libPaths()) {
-  op <- tryCatch(utils::old.packages(lib.loc = lib, repos = repos), error = function(e) NULL)
+  op <- tryCatch(utils::old.packages(lib.loc = lib, repos = repos, type = ktv_old_type()),
+                 error = function(e) NULL)
   ktv_old_loaded(op, lib)
+}
+
+#' Which versions old.packages() compares with: the pre-built ones where R installs those (CRAN's R
+#' on a Mac or Windows), else the sources
+#'
+#' With the default type ("both" on a Mac), a package whose source is newer than its pre-built
+#' version (CRAN builds the binaries a day or two later) counts as old, but the update installs the
+#' same pre-built version again: every update until the binary catches up.
+#' @noRd
+ktv_old_type <- function(pkg_type = .Platform$pkgType) {
+  if (identical(pkg_type, "source")) "source" else "binary"
 }
 
 #' The rows of an old.packages() matrix whose library is the first one that has the package
