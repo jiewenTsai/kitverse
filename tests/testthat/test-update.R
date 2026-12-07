@@ -146,3 +146,18 @@ test_that("ktv_update_result() lists packages behind the KIT release too", {
 test_that("ktv_load_all() loads every function of kitverse", {
   expect_true(ktv_load_all())
 })
+
+test_that("only the copy R loads counts as old (an older copy in R's own library is skipped)", {
+  user <- withr::local_tempdir()
+  sys <- withr::local_tempdir()
+  for (d in c(file.path(user, c("a", "b")), file.path(sys, c("a", "c")))) {
+    dir.create(d)
+    writeLines("Package: x", file.path(d, "DESCRIPTION"))
+  }
+  # a: new in the user library, old in R's; b: old in the user library; c: only in R's, old
+  op <- cbind(Package = c("a", "b", "c"), LibPath = c(sys, user, sys))
+  rownames(op) <- op[, "Package"]
+  expect_equal(ktv_old_loaded(op, c(user, sys)), c("b", "c"))
+  expect_equal(ktv_old_loaded(NULL, c(user, sys)), character())
+  expect_equal(ktv_old_loaded(op[0, , drop = FALSE], c(user, sys)), character())
+})

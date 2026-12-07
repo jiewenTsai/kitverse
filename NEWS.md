@@ -1,3 +1,10 @@
+# kitverse 1.0.2
+
+* The update shortcut ("KIT 工具更新") and `kitverse_update(all = TRUE)` no longer reinstall
+  packages that are up to date. `utils::old.packages()` also lists an older copy in R's own
+  library under a newer copy in the user library; that copy is never loaded, but it was
+  reinstalled (about 60 packages on a Mac) on every update. Only the copy R loads counts now.
+
 # kitverse 1.0.1
 
 * One click of the update shortcut ("KIT 工具更新") now updates everything. Updating from 0.6.6

@@ -52,7 +52,7 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
       # Packages with a newer version in the repositories (kitverse itself too). An R without
       # pre-built packages (Homebrew's R on a Mac) would compile every one of them, so it updates
       # only the KIT packages
-      old <- tryCatch(rownames(utils::old.packages(repos = repos)), error = function(e) NULL)
+      old <- ktv_old_packages(repos)
       upd <- if (ktv_source_only_r()) c(KTV_KIT_PKGS, "kitverse") else c(req$pkg, "kitverse")
       todo <- union(todo, intersect(old, upd))
     }
@@ -258,4 +258,27 @@ ktv_foreign_built <- function(pkgs, lib.loc = NULL, platform = R.version$platfor
   }, character(1))
   # A package without compiled code has no platform and works in any R
   pkgs[!is.na(built) & nzchar(built) & built != platform]
+}
+
+#' Packages with a newer version in the repositories, counting only the copy R loads
+#'
+#' utils::old.packages() looks at every library. An older copy in a library R does not load from
+#' (often R's own library, under a newer copy in the user library) would be listed again on every
+#' update, and installed again each time.
+#' @noRd
+ktv_old_packages <- function(repos, lib = .libPaths()) {
+  op <- tryCatch(utils::old.packages(lib.loc = lib, repos = repos), error = function(e) NULL)
+  ktv_old_loaded(op, lib)
+}
+
+#' The rows of an old.packages() matrix whose library is the first one that has the package
+#' @noRd
+ktv_old_loaded <- function(op, lib) {
+  if (is.null(op) || nrow(op) == 0) return(character())
+  norm <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
+  first <- vapply(op[, "Package"], function(p) {
+    has <- lib[file.exists(file.path(lib, p, "DESCRIPTION"))]
+    if (length(has) == 0) NA_character_ else norm(has[1])
+  }, character(1))
+  unique(unname(op[!is.na(first) & norm(op[, "LibPath"]) == first, "Package"]))
 }
