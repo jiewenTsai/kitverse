@@ -101,6 +101,8 @@ ktv_shortcut_apps <- function(windows = .Platform$OS.type == "windows") {
 #' a new R. Waits for Enter at the end, so the window stays open until the result is read.
 #' @noRd
 ktv_shortcut_update <- function() {
+  # Step 1 may replace kitverse on disk: load all its functions first, so this keeps running
+  ktv_load_all()
   say <- ktv_say
   rscript <- ktv_rscript()
   wait <- function() invisible(readLines(file("stdin"), n = 1))
@@ -128,8 +130,17 @@ ktv_shortcut_update <- function() {
   repos <- kitverse_repos()
   have <- ktv_installed_version("kitverse")
   latest <- ktv_repo_version("kitverse", repos)
-  # 只在套件庫的版本比較新時才裝（從 GitHub 裝的新版不會被換回舊版）
-  if (is.na(have) || (!is.na(latest) && package_version(latest) > package_version(have))) {
+  # When r-universe lags, the KIT release on GitHub may have a newer kitverse: take the newer one,
+  # so step 2 runs the new kitverse and one click updates everything
+  release <- kitverse_release()
+  in_release <- if (!is.null(release) && "kitverse" %in% release$pkg) {
+    release$version[release$pkg == "kitverse"]
+  } else NA_character_
+  newer <- function(a, b) !is.na(a) && (is.na(b) || package_version(a) > package_version(b))
+  # Only when newer (a newer one installed from GitHub is not replaced by an older one)
+  if (newer(in_release, latest) && newer(in_release, have)) {
+    ktv_bundle_install("kitverse", release, lib = ktv_user_library(), cran = repos[["CRAN"]])
+  } else if (is.na(have) || newer(latest, have)) {
     ktv_install("kitverse", lib = ktv_user_library(), repos = repos)
   } else {
     # 原文： 已經是最新版
@@ -137,9 +148,11 @@ ktv_shortcut_update <- function() {
   }
   # 原文：== 2/2 更新其他套件、重建桌面捷徑
   say("== 2/2 \u66f4\u65b0\u5176\u4ed6\u5957\u4ef6\u3001\u91cd\u5efa\u684c\u9762\u6377\u5f91")
+  # When a package did not update, the other R ends with status 1, so this does not say it is done
   status <- system2(rscript, c("-e", shQuote(paste(
-    "kitverse::kitverse_update(all = TRUE);",
-    "if ('kitverse_shortcuts' %in% getNamespaceExports('kitverse')) kitverse::kitverse_shortcuts()"))))
+    "res <- kitverse::kitverse_update(all = TRUE);",
+    "if ('kitverse_shortcuts' %in% getNamespaceExports('kitverse')) kitverse::kitverse_shortcuts();",
+    "if (identical(attr(res, 'complete'), FALSE)) quit(status = 1)"))))
   say("")
   if (identical(status, 0L)) {
     # 原文：更新完成。

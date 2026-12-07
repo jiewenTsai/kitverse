@@ -29,20 +29,23 @@
 #' if (interactive()) kitverse_update()
 #' @export
 kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
+  # This R keeps running kitverse while kitverse itself may be updated: load every function now,
+  # so a new kitverse on disk cannot break the rest of the update (lazy-load database replaced)
+  ktv_load_all()
   lib <- ktv_user_library()
   repos <- kitverse_repos()
   release <- kitverse_release()
   done <- character(0)
+  tries <- stats::setNames(integer(0), character(0))
   for (i in seq_len(rounds)) {
     req <- kitverse_requirements()
-    todo <- req$pkg[!req$ok]
+    # What is still missing or too old, and the KIT packages still older than the release: every
+    # round, so a package whose installation failed is tried again
+    todo <- union(req$pkg[!req$ok], ktv_behind_release(release))
     if (i == 1) {
       # Packages built by another R for this Mac (for example by Homebrew's R, which shares the
       # personal library): they can crash this R, so they are reinstalled from the binaries
       todo <- union(todo, ktv_foreign_built(req$pkg))
-      # KIT packages older than the KIT release on GitHub: the release is what the workshop uses,
-      # so they count as too old (a new release does not always raise kitverse's own version)
-      todo <- union(todo, ktv_behind_release(release))
     }
     if (all && i == 1) {
       # Packages with a newer version in the repositories (kitverse itself too). An R without
@@ -52,32 +55,76 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
       upd <- if (ktv_source_only_r()) c(KTV_KIT_PKGS, "kitverse") else c(req$pkg, "kitverse")
       todo <- union(todo, intersect(old, upd))
     }
-    todo <- setdiff(todo, done)
+    # At most two tries per package
+    todo <- todo[is.na(tries[todo]) | tries[todo] < 2]
     if (length(todo) == 0) break
-    ktv_say("Installing or updating ", length(todo), " package", if (length(todo) > 1) "s",
-            ": ", paste(todo, collapse = ", "))
+    again <- intersect(todo, done)
+    ktv_say(if (length(again) > 0) "Trying again: " else "Installing or updating ",
+            length(todo), " package", if (length(todo) > 1) "s", ": ", paste(todo, collapse = ", "))
     ktv_say("(the first time can take a few minutes; please keep R open)")
     # KIT packages that r-universe does not have yet in the release's version: from GitHub
     from_github <- ktv_bundle_needed(release, repos, intersect(todo, KTV_KIT_PKGS))
+    # The other packages first (CRAN, r-universe), so the KIT packages from GitHub find the
+    # versions they need when they are installed
+    rest <- setdiff(todo, from_github)
+    if (length(rest) > 0) ktv_install(rest, lib = lib, repos = repos, quiet = quiet)
     if (length(from_github) > 0) {
       ktv_say("r-universe is behind; installing from the KIT release on GitHub: ",
               paste(from_github, collapse = ", "))
       ktv_bundle_install(from_github, release, lib = lib, cran = repos[["CRAN"]], quiet = quiet)
     }
-    rest <- setdiff(todo, from_github)
-    if (length(rest) > 0) ktv_install(rest, lib = lib, repos = repos, quiet = quiet)
-    done <- c(done, todo)
+    tries[todo] <- ifelse(is.na(tries[todo]), 0L, tries[todo]) + 1L
+    done <- union(done, todo)
   }
-  req <- kitverse_requirements()
-  if (all(req$ok)) {
-    ktv_say("\u2714 All packages are installed.")
+  out <- ktv_update_result(kitverse_requirements(), release)
+  ktv_print_update(out)
+  invisible(structure(done, complete = nrow(out) == 0))
+}
+
+#' What is still not right after an update: one row per package (pkg, have, want, why)
+#' @noRd
+ktv_update_result <- function(req, release, lib.loc = NULL) {
+  bad <- req[!req$ok, , drop = FALSE]
+  out <- data.frame(pkg = bad$pkg, have = bad$have, want = bad$min, why = bad$why,
+                    stringsAsFactors = FALSE)
+  behind <- setdiff(ktv_behind_release(release, lib.loc), out$pkg)
+  if (length(behind) > 0) {
+    rel <- release[match(behind, release$pkg), , drop = FALSE]
+    have <- vapply(behind, ktv_installed_version, character(1), lib.loc = lib.loc)
+    why <- paste0(ifelse(is.na(have), "not installed", unname(have)), "; the KIT release ",
+                  rel$tag, " has ", rel$version)
+    out <- rbind(out, data.frame(pkg = behind, have = unname(have), want = rel$version, why = why,
+                                 stringsAsFactors = FALSE))
+  }
+  out
+}
+
+#' Print the end of an update: all good, or which packages did not update and what to do
+#' @noRd
+ktv_print_update <- function(out) {
+  if (nrow(out) == 0) {
+    ktv_say("\u2714 All packages are installed and up to date.")
     ktv_say("Next: kitverse::kitverse_check()")
-  } else {
-    bad <- req[!req$ok, , drop = FALSE]
-    ktv_say("\u2716 Some packages still cannot be used: ", paste(bad$pkg, bad$why, collapse = "; "))
-    ktv_say("  Check the internet connection and run kitverse::kitverse_update() again.")
+    return(invisible(TRUE))
   }
-  invisible(done)
+  ktv_say("\u2716 ", nrow(out), " package", if (nrow(out) > 1) "s", " did not update:")
+  for (i in seq_len(nrow(out))) ktv_say("  ", out$pkg[i], ": ", out$why[i])
+  # 原文：請關掉所有 KIT app 的黑色視窗，再更新一次（按「KIT 工具更新」，或執行 kitverse::kitverse_update()）。
+  ktv_say("\u8acb\u95dc\u6389\u6240\u6709 KIT app \u7684\u9ed1\u8272\u8996\u7a97\uff0c\u518d\u66f4\u65b0\u4e00\u6b21\uff08\u6309\u300cKIT \u5de5\u5177\u66f4\u65b0\u300d\uff0c\u6216\u57f7\u884c kitverse::kitverse_update()\uff09\u3002")
+  # 原文：還是不行的話，請把這個視窗截圖給助教。
+  ktv_say("\u9084\u662f\u4e0d\u884c\u7684\u8a71\uff0c\u8acb\u628a\u9019\u500b\u8996\u7a97\u622a\u5716\u7d66\u52a9\u6559\u3002")
+  invisible(FALSE)
+}
+
+#' Load every function of kitverse into memory
+#'
+#' An R that runs kitverse while a new kitverse is installed reads the rest of its functions from
+#' the new files, and fails ("lazy-load database is corrupt"). Loading them all first avoids it.
+#' @noRd
+ktv_load_all <- function() {
+  ns <- asNamespace("kitverse")
+  for (f in ls(ns, all.names = TRUE)) invisible(get(f, envir = ns))
+  invisible(TRUE)
 }
 
 #' The personal package library: create it if needed and put it first on the library path

@@ -1,3 +1,20 @@
+# kitverse 1.0.1
+
+* One click of the update shortcut ("KIT 工具更新") now updates everything. Updating from 0.6.6
+  to the 1.0 release on Windows needed two clicks: the first updated kitverse and the CRAN
+  packages, the second kitsUI and kitJoin.
+  * `kitverse_update()` tries a package again (at most twice) when it is still missing, too old,
+    or older than the KIT release after a round. Before, a package was tried only once per update.
+  * CRAN packages are installed before the KIT packages from the KIT release, so these find the
+    versions they need.
+  * `kitverse_update()` loads all of kitverse first, so installing a new kitverse in the middle of
+    an update no longer breaks the rest of it.
+  * The update shortcut takes kitverse from the KIT release on GitHub when it is newer than the one
+    on r-universe, so step 2 runs the new kitverse.
+* At the end, `kitverse_update()` lists each package that did not update (installed version and
+  what is needed), and says in Chinese to close every KIT app window and update again. The update
+  shortcut then says the update is not finished instead of "更新完成".
+
 # kitverse 1.0.0
 
 * Needs kits 1.0.0, kitsUI 1.0.0, kitJoin 1.0.0 and kitDesign 0.11.0. `Remotes:` now points at

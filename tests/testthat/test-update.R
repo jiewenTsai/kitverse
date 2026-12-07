@@ -20,17 +20,86 @@ test_that("packages built by another R on a Mac are found", {
   expect_length(ktv_foreign_built(pkgs, lib, "x86_64-pc-linux-gnu", "Linux", FALSE), 0)
 })
 
+# A stand-in for kitverse_requirements(): kits is too old until `fixed()` says it is installed
+fake_req <- function(fixed) function(...) {
+  ok <- fixed()
+  data.frame(pkg = "kits", min = "1.0.0", have = if (ok) "1.0.0" else "0.35.0", ok = ok,
+             why = if (ok) "" else "too old (0.35.0; needs 1.0.0 or later)", stringsAsFactors = FALSE)
+}
+
 test_that("kitverse_update() installs KIT packages older than the release even without all = TRUE", {
   got <- character(0)
   testthat::local_mocked_bindings(
-    kitverse_requirements = function(...) data.frame(pkg = "kits", ok = TRUE, why = ""),
-    kitverse_release = function(...) data.frame(pkg = "kits", version = "9.9.9"),
-    ktv_behind_release = function(...) "kits",
+    kitverse_requirements = function(...) data.frame(pkg = "kits", min = NA, have = "1.0", ok = TRUE, why = ""),
+    kitverse_release = function(...) data.frame(pkg = "kits", version = "9.9.9", tag = "kit-test"),
+    ktv_behind_release = function(...) if (length(got) == 0) "kits" else character(0),
     ktv_foreign_built = function(...) character(0),
     ktv_bundle_needed = function(release, repos, pkgs) pkgs,
     ktv_bundle_install = function(pkgs, ...) got <<- c(got, pkgs),
     ktv_install = function(pkgs, ...) got <<- c(got, pkgs)
   )
-  suppressMessages(kitverse_update(all = FALSE))
+  res <- suppressMessages(kitverse_update(all = FALSE))
   expect_equal(got, "kits")
+  expect_true(attr(res, "complete"))
+})
+
+test_that("a package that did not install is tried again in the same update", {
+  n <- 0
+  testthat::local_mocked_bindings(
+    kitverse_requirements = fake_req(function() n >= 2),
+    kitverse_release = function(...) NULL,
+    ktv_foreign_built = function(...) character(0),
+    ktv_install = function(pkgs, ...) n <<- n + 1
+  )
+  msgs <- testthat::capture_messages(res <- kitverse_update())
+  expect_equal(n, 2)
+  expect_true(attr(res, "complete"))
+  expect_true(any(grepl("Trying again: 1 package: kits", msgs)))
+  expect_true(any(grepl("up to date", msgs)))
+})
+
+test_that("a package that never installs is tried twice, then listed with what to do", {
+  n <- 0
+  testthat::local_mocked_bindings(
+    kitverse_requirements = fake_req(function() FALSE),
+    kitverse_release = function(...) NULL,
+    ktv_foreign_built = function(...) character(0),
+    ktv_install = function(pkgs, ...) n <<- n + 1
+  )
+  msgs <- testthat::capture_messages(res <- kitverse_update(rounds = 4))
+  expect_equal(n, 2)
+  expect_false(attr(res, "complete"))
+  expect_true(any(grepl("1 package did not update", msgs)))
+  expect_true(any(grepl("kits: too old", msgs)))
+  # 原文：請關掉所有 KIT app 的黑色視窗
+  expect_true(any(grepl("\u95dc\u6389\u6240\u6709 KIT app", msgs)))
+})
+
+test_that("CRAN packages are installed before the KIT packages from the release", {
+  order <- character(0)
+  testthat::local_mocked_bindings(
+    kitverse_requirements = function(...) data.frame(pkg = c("ragg", "kitsUI"), min = c("1.0", "1.0.0"),
+                                                     have = c(NA, "0.9.9"), ok = FALSE, why = "x"),
+    kitverse_release = function(...) NULL,
+    ktv_foreign_built = function(...) character(0),
+    ktv_bundle_needed = function(release, repos, pkgs) intersect(pkgs, "kitsUI"),
+    ktv_bundle_install = function(pkgs, ...) order <<- c(order, paste("release", pkgs)),
+    ktv_install = function(pkgs, ...) order <<- c(order, paste("cran", pkgs))
+  )
+  suppressMessages(kitverse_update(rounds = 1))
+  expect_equal(order, c("cran ragg", "release kitsUI"))
+})
+
+test_that("ktv_update_result() lists packages behind the KIT release too", {
+  req <- data.frame(pkg = "bslib", min = "0.11.0", have = "0.10.0", ok = FALSE,
+                    why = "too old (0.10.0; needs 0.11.0 or later)", stringsAsFactors = FALSE)
+  rel <- data.frame(pkg = "kitverse", version = "99.0.0", tag = "kit-test", stringsAsFactors = FALSE)
+  out <- ktv_update_result(req, rel)
+  expect_equal(out$pkg, c("bslib", "kitverse"))
+  expect_match(out$why[2], "the KIT release kit-test has 99.0.0")
+  expect_equal(nrow(ktv_update_result(req[0, ], NULL)), 0)
+})
+
+test_that("ktv_load_all() loads every function of kitverse", {
+  expect_true(ktv_load_all())
 })
