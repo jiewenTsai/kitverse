@@ -77,7 +77,7 @@ Windows and macOS need no Rtools or Xcode: every package comes pre-built. RStudi
 needed either (the apps save plots as PNG).
 
 <details>
-<summary>Without source(): install by hand</summary>
+<summary>Without source(): install by hand (Windows and macOS)</summary>
 
 ```r
 install.packages("kitverse", repos = "https://jiewentsai.r-universe.dev", dependencies = FALSE)
@@ -86,10 +86,12 @@ kitverse::kitverse_check()    # check this computer
 ```
 
 The first line installs only kitverse. `kitverse_update()` then installs everything else from the
-same places as the install line: pre-built packages from Posit Package Manager on Windows and
-Ubuntu, CRAN on macOS. (Installing the other packages straight from CRAN can find a Windows
-pre-built version a day or two behind its source; R then compiles it with Rtools, or installs the
-older one.)
+same places as the install line: pre-built packages from Posit Package Manager on Windows, CRAN on
+macOS. (Installing the other packages straight from CRAN can find a Windows pre-built version a
+day or two behind its source; R then compiles it with Rtools, or installs the older one.)
+
+On Linux this does not work: R installs kitverse from source there, and refuses to while the
+packages it needs are missing. Use the `source()` line above instead.
 
 The first time a freshly installed R installs packages, it asks whether to use a "personal library":
 answer Yes both times.

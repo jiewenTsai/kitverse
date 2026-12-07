@@ -69,7 +69,7 @@ Windows 與 macOS 不用裝 Rtools 或 Xcode：所有套件都是編好的版本
 兩個 app 存的圖都是 PNG。
 
 <details>
-<summary>不想用 source()：自己裝</summary>
+<summary>不想用 source()：自己裝（Windows、macOS）</summary>
 
 ```r
 install.packages("kitverse", repos = "https://jiewentsai.r-universe.dev", dependencies = FALSE)
@@ -77,7 +77,9 @@ kitverse::kitverse_update()   # 裝它需要的套件、更新太舊的套件
 kitverse::kitverse_check()    # 檢查這台電腦
 ```
 
-第一行只裝 kitverse。`kitverse_update()` 再從和安裝那一行一樣的地方裝其他套件：Windows 和 Ubuntu 用 Posit Package Manager 編好的版本，macOS 用 CRAN。（其他套件直接從 CRAN 裝的話，CRAN 的 Windows 安裝檔有時比原始碼晚一兩天，R 會用 Rtools 編譯，或裝舊一版。）
+第一行只裝 kitverse。`kitverse_update()` 再從和安裝那一行一樣的地方裝其他套件：Windows 用 Posit Package Manager 編好的版本，macOS 用 CRAN。（其他套件直接從 CRAN 裝的話，CRAN 的 Windows 安裝檔有時比原始碼晚一兩天，R 會用 Rtools 編譯，或裝舊一版。）
+
+Linux 不能這樣裝：R 在 Linux 從原始碼裝 kitverse，它需要的套件還沒裝時會拒絕安裝。請用上面 `source()` 那一行。
 
 剛裝好的 R 第一次安裝套件時，會問要不要用「個人的套件資料夾」（personal library）：兩次都回答「是／Yes」。
 </details>
