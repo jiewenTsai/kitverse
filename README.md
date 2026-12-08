@@ -10,6 +10,7 @@ Install the KIT research tools in one step and open them with one line. Installi
 | **kitsUI** | KIT 量尺建構工具 (scale-building app, Shiny): `run_kitsui()` | [jiewenTsai/kitsUI](https://github.com/jiewenTsai/kitsUI) |
 | **kitJoin** | KIT 資料處理工具 (data-processing app, Shiny): `run_kitjoin()` | [jiewenTsai/kitJoin](https://github.com/jiewenTsai/kitJoin) |
 | **kitDesign** | The interface shared by both apps | [jiewenTsai/kitDesign](https://github.com/jiewenTsai/kitDesign) · [website](https://jiewentsai.github.io/kitDesign/) |
+| **kitmcp** | Local privacy-preserving MCP server for AI assistants: `kit_mcp_config()`, `kit_mcp_doctor()` | [jiewenTsai/kitmcp](https://github.com/jiewenTsai/kitmcp) |
 
 plus every package they need (about 90). RStudio is not needed.
 
@@ -75,6 +76,19 @@ double-click it; it runs the same line. Windows warns about files from the inter
 
 Windows and macOS need no Rtools or Xcode: every package comes pre-built. RStudio, Quarto and pandoc are not
 needed either (the apps save plots as PNG).
+
+### AI Assistant Setup (`kitmcp`)
+
+Installing `kitverse` also installs `kitmcp` and all of its dependencies (`jsonlite`, `callr`, `haven`, `ggplot2`, `kits`). To connect an AI assistant (Claude Desktop, Antigravity, Claude Code, Gemini CLI, Codex, Cursor) without uploading restricted KIT data to the cloud:
+
+```r
+library(kitverse)
+kit_mcp_doctor()                      # verify Rscript path and dependencies
+kit_mcp_config_path("claude_desktop") # where to place the config
+cat(kit_mcp_config("claude_desktop", workspace = "C:/path/to/your_project"), "\n")
+```
+
+For cross-platform details, path rules, and the 4-part output rule, see the [kitmcp README](https://github.com/jiewenTsai/kitmcp#readme).
 
 <details>
 <summary>Without source(): install by hand (Windows and macOS)</summary>

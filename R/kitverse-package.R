@@ -1,8 +1,9 @@
 #' kitverse: install the KIT research tools in one step
 #'
-#' Installing kitverse installs kits, kitsUI, kitJoin, kitDesign and every package they need.
+#' Installing kitverse installs kits, kitsUI, kitJoin, kitDesign, kitmcp and every package they need.
 #' Like tidyverse, `library(kitverse)` attaches these core packages and lists their versions;
-#' their functions are then used directly, for example `run_kitsui()` and `run_kitjoin()`.
+#' their functions are then used directly, for example `run_kitsui()`, `run_kitjoin()`,
+#' `kit_mcp_doctor()`, and `kit_mcp_config()`.
 #'
 #' kitverse itself only adds the helpers:
 #'
@@ -29,6 +30,6 @@
 # library() (attach.R), which the check does not see. This function is never called: it only
 # names one object from each package, so loading kitverse still loads none of them.
 ktv_imports <- function() {
-  list(bslib::bs_theme, kitDesign::kit_page, kitJoin::run_kitjoin, kits::kits_item,
-       kitsUI::run_kitsui, shiny::runApp)
+  list(bslib::bs_theme, kitDesign::kit_page, kitJoin::run_kitjoin, kitmcp::kit_mcp_doctor,
+       kits::kits_item, kitsUI::run_kitsui, shiny::runApp)
 }

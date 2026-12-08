@@ -13,7 +13,7 @@
 # GitHub's limit of 60 API requests per hour.
 
 # The KIT packages, in the order they are installed (each needs only the ones before it)
-KTV_KIT_PKGS <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitverse")
+KTV_KIT_PKGS <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitmcp", "kitverse")
 
 #' Where the list of the current KIT release is
 #' @noRd

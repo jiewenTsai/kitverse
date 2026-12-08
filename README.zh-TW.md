@@ -10,6 +10,7 @@
 | **kitsUI** | KIT 量尺建構工具（Shiny app）：`run_kitsui()` | [jiewenTsai/kitsUI](https://github.com/jiewenTsai/kitsUI) |
 | **kitJoin** | KIT 資料處理工具（Shiny app）：`run_kitjoin()` | [jiewenTsai/kitJoin](https://github.com/jiewenTsai/kitJoin) |
 | **kitDesign** | 兩個 app 共用的介面 | [jiewenTsai/kitDesign](https://github.com/jiewenTsai/kitDesign) · [網站](https://jiewentsai.github.io/kitDesign/zh/) |
+| **kitmcp** | 本機隱私保護 AI 助手 MCP 伺服器：`kit_mcp_config()`、`kit_mcp_doctor()` | [jiewenTsai/kitmcp](https://github.com/jiewenTsai/kitmcp) |
 
 以及它們需要的所有套件（約 90 個）。不需要 RStudio。
 
@@ -67,6 +68,19 @@
 
 Windows 與 macOS 不用裝 Rtools 或 Xcode：所有套件都是編好的版本。也不用裝 RStudio、Quarto 或 pandoc：
 兩個 app 存的圖都是 PNG。
+
+### AI 助手連線設定（`kitmcp`）
+
+安裝 `kitverse` 時會一併裝好 `kitmcp` 及其所有相依套件（`jsonlite`、`callr`、`haven`、`ggplot2`、`kits`）。若要讓 AI 助手（Claude Desktop、Antigravity、Claude Code、Gemini CLI、Codex、Cursor）在本機安全輔助分析且不把受限 KIT 資料上傳雲端：
+
+```r
+library(kitverse)
+kit_mcp_doctor()                      # 檢查 Rscript 路徑與相依套件
+kit_mcp_config_path("claude_desktop") # 查看這台電腦的設定檔位置
+cat(kit_mcp_config("claude_desktop", workspace = "C:/你的研究專案資料夾"), "\n")
+```
+
+詳細跨平台說明與 AI 輸出規範請見 [kitmcp 說明文件](https://github.com/jiewenTsai/kitmcp#readme)。
 
 <details>
 <summary>不想用 source()：自己裝（Windows、macOS）</summary>

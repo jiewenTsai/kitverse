@@ -14,7 +14,7 @@
 #   ✖ kitJoin::kit_app() masks kitsUI::kit_app()
 #   ℹ Start an app: run_kitsui() or run_kitjoin(). Check this computer: kitverse_check()
 
-ktv_core <- function() c("kits", "kitsUI", "kitJoin", "kitDesign")
+ktv_core <- function() c("kits", "kitsUI", "kitJoin", "kitDesign", "kitmcp")
 
 .onAttach <- function(libname, pkgname) {
   # Only the ones not attached yet (a second library() prints nothing)
@@ -110,7 +110,7 @@ ktv_attach_message <- function(res, conflicts = kitverse_conflicts(only = res$pk
                ktv_format_conflicts(conflicts))
   }
   lines <- c(lines, paste(ktv_col("\u2139", "cyan"), "Start an app: run_kitsui() or run_kitjoin().",
-                          "Check this computer: kitverse_check()"))
+                          "AI MCP: kit_mcp_config(). Check this computer: kitverse_check()"))
   paste(lines, collapse = "\n")
 }
 

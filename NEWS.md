@@ -1,5 +1,7 @@
-# kitverse (development version)
+# kitverse 1.0.5
 
+* Added `kitmcp` (`jiewenTsai/kitmcp`) as a core package in `kitverse` (`Imports`, `Remotes`, `ktv_core()`, and `KTV_KIT_PKGS`), so `install.R`, `kitverse_update()`, and `library(kitverse)` install, load, and check `kitmcp` and all of its dependencies together.
+* Updated `README.md`, `README.zh-TW.md`, and startup banner to document `kit_mcp_doctor()` and `kit_mcp_config()`.
 * The installers' closing message and the README say three desktop shortcuts, not two: the
   third is 「KIT 工具更新」.
 

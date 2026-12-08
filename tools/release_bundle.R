@@ -24,7 +24,7 @@ if_changed <- "--if-changed" %in% args
 args <- args[!grepl("^--", args)]
 tag <- if (length(args) >= 1) args[1] else format(Sys.Date(), "kit-%Y.%m.%d")
 owner <- "jiewenTsai"
-pkgs <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitverse")
+pkgs <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitmcp", "kitverse")
 if (!file.exists("DESCRIPTION") || read.dcf("DESCRIPTION", "Package")[1, 1] != "kitverse") {
   stop("Run this in the kitverse folder.", call. = FALSE)
 }
