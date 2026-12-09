@@ -162,6 +162,7 @@ ktv_shortcut_update <- function() {
   status <- system2(rscript, c("-e", shQuote(paste(
     "res <- kitverse::kitverse_update(all = TRUE);",
     "if ('kitverse_shortcuts' %in% getNamespaceExports('kitverse')) kitverse::kitverse_shortcuts();",
+    "tryCatch({ if (requireNamespace('kitmcp', quietly = TRUE) && 'kit_mcp_register' %in% getNamespaceExports('kitmcp')) { reg <- kitmcp::kit_mcp_register('auto'); if (length(reg$registered) > 0) message('AI MCP (kitmcp) connected: ', paste(reg$registered, collapse = ', ')) } }, error = function(e) NULL);",
     "if (identical(attr(res, 'complete'), FALSE)) quit(status = 1)"))))
   say("")
   if (identical(status, 0L)) {

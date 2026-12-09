@@ -1,3 +1,7 @@
+# kitverse 1.0.6
+
+* `install.R` and the 「KIT 工具更新」 desktop shortcut now call `kitmcp::kit_mcp_register("auto")` automatically so already-installed AI clients are connected during setup and later-installed AI clients connect automatically on update without manual JSON editing.
+
 # kitverse 1.0.5
 
 * Added `kitmcp` (`jiewenTsai/kitmcp`) as a core package in `kitverse` (`Imports`, `Remotes`, `ktv_core()`, and `KTV_KIT_PKGS`), so `install.R`, `kitverse_update()`, and `library(kitverse)` install, load, and check `kitmcp` and all of its dependencies together.

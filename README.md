@@ -79,13 +79,14 @@ needed either (the apps save plots as PNG).
 
 ### AI Assistant Setup (`kitmcp`)
 
-Installing `kitverse` also installs `kitmcp` and all of its dependencies (`jsonlite`, `callr`, `haven`, `ggplot2`, `kits`). To connect an AI assistant (Claude Desktop, Antigravity, Claude Code, Gemini CLI, Codex, Cursor) without uploading restricted KIT data to the cloud:
+Installing `kitverse` installs `kitmcp` and all of its dependencies (`jsonlite`, `callr`, `haven`, `ggplot2`, `kits`), and automatically registers `kitmcp` with any already-installed AI clients (Claude Desktop, Antigravity, Claude Code, Gemini CLI, Codex, Cursor) via safe config merging.
+
+- **Installed `kitverse` first, and installed an AI client later?** Double-click the **"KIT 工具更新"** desktop shortcut (or run `kitmcp::kit_mcp_register()` in R) to connect automatically, then restart your AI client.
 
 ```r
 library(kitverse)
-kit_mcp_doctor()                      # verify Rscript path and dependencies
-kit_mcp_config_path("claude_desktop") # where to place the config
-cat(kit_mcp_config("claude_desktop", workspace = "C:/path/to/your_project"), "\n")
+kit_mcp_doctor()                      # verify Rscript path, dependencies, and detected AI clients
+kit_mcp_register()                    # safely auto-register with detected AI clients
 ```
 
 For cross-platform details, path rules, and the 4-part output rule, see the [kitmcp README](https://github.com/jiewenTsai/kitmcp#readme).

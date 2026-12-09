@@ -71,13 +71,14 @@ Windows 與 macOS 不用裝 Rtools 或 Xcode：所有套件都是編好的版本
 
 ### AI 助手連線設定（`kitmcp`）
 
-安裝 `kitverse` 時會一併裝好 `kitmcp` 及其所有相依套件（`jsonlite`、`callr`、`haven`、`ggplot2`、`kits`）。若要讓 AI 助手（Claude Desktop、Antigravity、Claude Code、Gemini CLI、Codex、Cursor）在本機安全輔助分析且不把受限 KIT 資料上傳雲端：
+安裝 `kitverse` 時會一併裝好 `kitmcp` 及其所有相依套件（`jsonlite`、`callr`、`haven`、`ggplot2`、`kits`），並自動安全合併註冊到本機**已安裝**的 AI 助手（Claude Desktop、Antigravity、Claude Code、Gemini CLI、Codex、Cursor，不會覆蓋其他設定）。
+
+- **若先裝 `kitverse`，之後才裝 AI 工具**：裝好後只要雙擊桌面的「**KIT 工具更新**」捷徑（或在 R 執行 `kitmcp::kit_mcp_register()`）就會自動連上，重開 AI 工具即可使用。
 
 ```r
 library(kitverse)
-kit_mcp_doctor()                      # 檢查 Rscript 路徑與相依套件
-kit_mcp_config_path("claude_desktop") # 查看這台電腦的設定檔位置
-cat(kit_mcp_config("claude_desktop", workspace = "C:/你的研究專案資料夾"), "\n")
+kit_mcp_doctor()                      # 檢查 Rscript 路徑、相依套件與已偵測到的 AI 工具
+kit_mcp_register()                    # 自動安全註冊到本機已安裝的 AI 工具
 ```
 
 詳細跨平台說明與 AI 輸出規範請見 [kitmcp 說明文件](https://github.com/jiewenTsai/kitmcp#readme)。

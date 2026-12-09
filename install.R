@@ -149,4 +149,18 @@ local({
     message("== 4/4 \u684c\u9762\u6377\u5f91")
     kitverse::kitverse_shortcuts()
   }
+  tryCatch({
+    if (requireNamespace("kitmcp", quietly = TRUE) &&
+        "kit_mcp_register" %in% getNamespaceExports("kitmcp")) {
+      reg <- kitmcp::kit_mcp_register(clients = "auto")
+      if (length(reg$registered) > 0L) {
+        message("\u2714 \u5df2\u81ea\u52d5\u9023\u7dda AI \u5de5\u5177\uff08kitmcp\uff09\uff1a",
+                paste(reg$registered, collapse = ", "),
+                "\uff08\u8acb\u91cd\u65b0\u555f\u52d5 AI \u5de5\u5177\u5373\u53ef\u4f7f\u7528\uff09")
+      } else {
+        message("\u2139 \u5c1a\u672a\u5075\u6e2c\u5230 AI \u5de5\u5177\uff1b\u4e4b\u5f8c\u88dd\u597d Claude Desktop / Antigravity / Cursor / Claude Code \u7b49\uff0c",
+                "\u53ea\u8981\u96d9\u64ca\u684c\u9762\u300cKIT \u5de5\u5177\u66f4\u65b0\u300d\u6216\u5728 R \u57f7\u884c kitmcp::kit_mcp_register() \u5373\u53ef\u81ea\u52d5\u9023\u7dda\u3002")
+      }
+    }
+  }, error = function(e) NULL)
 })
