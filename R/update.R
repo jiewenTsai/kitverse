@@ -91,6 +91,17 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
   }
   out <- ktv_update_result(kitverse_requirements(), release)
   ktv_print_update(out)
+  if (nrow(out) == 0 && !identical(Sys.getenv("TESTTHAT"), "true")) {
+    tryCatch({
+      if (requireNamespace("kitmcp", quietly = TRUE) &&
+          "kit_mcp_register" %in% getNamespaceExports("kitmcp")) {
+        reg <- kitmcp::kit_mcp_register(clients = "auto")
+        if (length(reg$registered) > 0L) {
+          ktv_say("AI MCP (kitmcp) synced: ", paste(reg$registered, collapse = ", "))
+        }
+      }
+    }, error = function(e) NULL)
+  }
   invisible(structure(done, complete = nrow(out) == 0))
 }
 

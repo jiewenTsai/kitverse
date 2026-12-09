@@ -152,6 +152,24 @@ ktv_check_items <- function(req = kitverse_requirements()) {
   } else {
     ktv_item("Internet (fonts)", "note", "Google Fonts not reachable: the apps work, with the computer's own fonts")
   }
+
+  if (!identical(Sys.getenv("TESTTHAT"), "true") &&
+      requireNamespace("kitmcp", quietly = TRUE) &&
+      "kit_mcp_doctor" %in% getNamespaceExports("kitmcp")) {
+    mcp_row <- tryCatch({
+      doc <- kitmcp::kit_mcp_doctor(probe_r = TRUE)
+      reg_cl <- doc$clients$client[doc$clients$registered]
+      if (length(doc$r_version_warnings) > 0L) {
+        ktv_item("AI MCP (kitmcp)", "note", paste(doc$r_version_warnings, collapse = "; "))
+      } else if (length(reg_cl) > 0L) {
+        ktv_item("AI MCP (kitmcp)", "ok", paste0("registered: ", paste(reg_cl, collapse = ", ")))
+      } else {
+        ktv_item("AI MCP (kitmcp)", "note", "no AI client registered yet; run kitmcp::kit_mcp_register()")
+      }
+    }, error = function(e) NULL)
+    if (!is.null(mcp_row)) out[[length(out) + 1]] <- mcp_row
+  }
+
   do.call(rbind, out)
 }
 

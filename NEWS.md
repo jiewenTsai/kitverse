@@ -1,3 +1,8 @@
+# kitverse 1.0.7
+
+* `kitverse_update()` now automatically calls `kitmcp::kit_mcp_register("auto")` when packages are up to date, ensuring AI clients stay synced even when updated directly from RStudio or an older R version.
+* `kitverse_check()` now reports an `AI MCP (kitmcp)` status row and warns if multiple R installations have mismatched `kitmcp` versions.
+
 # kitverse 1.0.6
 
 * `install.R` and the 「KIT 工具更新」 desktop shortcut now call `kitmcp::kit_mcp_register("auto")` automatically so already-installed AI clients are connected during setup and later-installed AI clients connect automatically on update without manual JSON editing.
