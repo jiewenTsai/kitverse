@@ -148,8 +148,8 @@ main() {
 
   install_r_with_rig() {
     local rig_bin="$1"
-    cyan "== 透過 rig 安裝最新版 R（約 2-5 分鐘）"
-    as_root "$rig_bin" add release --without-pak || return 1
+    cyan "== 透過 rig 安裝最新版 R 與 pak（約 2-5 分鐘）"
+    as_root "$rig_bin" add release || return 1
     if [ "$os" = 'Linux' ]; then
       say '   安裝套件需要的系統函式庫…'
       install_ubuntu_syslibs || yellow '   （提醒：系統函式庫安裝有警示，後續 kitverse_check() 會再檢查）'

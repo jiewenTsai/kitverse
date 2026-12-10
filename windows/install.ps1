@@ -155,12 +155,12 @@
   }
 
   function Install-RWithRig($rig) {
-    Say '== 透過 rig 安裝最新版 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
+    Say '== 透過 rig 安裝最新版 R 與 pak（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
     if (Test-IsAdmin) {
-      & $rig add release --without-pak
+      & $rig add release
       if ($LASTEXITCODE -ne 0) { throw "rig add release 沒有完成（代碼 $LASTEXITCODE）" }
     } else {
-      $p = Start-Process $rig -ArgumentList 'add', 'release', '--without-pak' -Verb RunAs -Wait -PassThru -ErrorAction Stop
+      $p = Start-Process $rig -ArgumentList 'add', 'release' -Verb RunAs -Wait -PassThru -ErrorAction Stop
       if ($p.ExitCode -ne 0) { throw "rig add release 沒有完成（代碼 $($p.ExitCode)）" }
     }
   }
