@@ -45,7 +45,8 @@ local({
       paste(getRversion(), R.version[["platform"]], R.version[["arch"]], R.version[["os"]]))
   )
 
-  lib <- path.expand(strsplit(Sys.getenv("R_LIBS_USER"), .Platform$path.sep, fixed = TRUE)[[1]][1])
+  raw_lib <- Sys.getenv("R_LIBS_USER", "")
+  lib <- if (nzchar(raw_lib)) path.expand(strsplit(raw_lib, .Platform$path.sep, fixed = TRUE)[[1]][1]) else NA_character_
   if (!is.na(lib) && nzchar(lib)) {
     dir.create(lib, recursive = TRUE, showWarnings = FALSE)
     .libPaths(c(lib, .libPaths()))

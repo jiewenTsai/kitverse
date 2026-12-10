@@ -12,7 +12,7 @@
 # - installed behind: kitverse::kitverse_update(all = TRUE).
 
 owner <- "jiewenTsai"
-pkgs <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitverse")
+pkgs <- c("kitDesign", "kits", "kitJoin", "kitsUI", "kitmcp", "kitverse")
 options(timeout = 30)
 read_remote_dcf <- function(u, fields) {
   tryCatch({

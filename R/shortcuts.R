@@ -280,8 +280,11 @@ kitverse_uninstall <- function(confirm = interactive(),
 
   if (isTRUE(confirm)) {
     say("\u8acb\u78ba\u8a8d\u5df2\u5148\u95dc\u6389\u6240\u6709 KIT app \u7684", ktv_app_window(), "\u3002")
-    cat("\u78ba\u5b9a\u8981\u89e3\u9664\u5b89\u88dd\u55ce\uff1f\u8acb\u8f38\u5165 y \u5f8c\u6309 Enter\uff08\u76f4\u63a5\u6309 Enter \u53d6\u6d88\uff09\uff1a")
-    ans <- tryCatch(trimws(tolower(readLines(file("stdin"), n = 1))), error = function(e) "")
+    prompt_txt <- "\u78ba\u5b9a\u8981\u89e3\u9664\u5b89\u88dd\u55ce\uff1f\u8acb\u8f38\u5165 y \u5f8c\u6309 Enter\uff08\u76f4\u63a5\u6309 Enter \u53d6\u6d88\uff09\uff1a"
+    ans <- tryCatch({
+      raw_ans <- if (interactive()) readline(prompt_txt) else { cat(prompt_txt); readLines(file("stdin"), n = 1) }
+      trimws(tolower(if (length(raw_ans) > 0L) raw_ans[1L] else ""))
+    }, error = function(e) "")
     if (!identical(ans, "y") && !identical(ans, "yes")) {
       say("\u5df2\u53d6\u6d88\u89e3\u9664\u5b89\u88dd\u3002")
       return(invisible(list(status = "cancelled")))
@@ -310,8 +313,10 @@ kitverse_uninstall <- function(confirm = interactive(),
 
   # 2/3 Remove KIT R packages in a fresh child Rscript process (avoids Windows DLL lock on loaded packages)
   say("== 2/3 \u79fb\u9664 kitverse \u7cfb\u5217 R \u5957\u4ef6")
+  cur_libs <- normalizePath(.libPaths(), winslash = "/", mustWork = FALSE)
   rm_expr <- sprintf(
-    "pkgs <- %s; inst <- pkgs[pkgs %%in%% rownames(utils::installed.packages())]; if (length(inst) > 0L) { utils::remove.packages(inst); cat(paste(inst, collapse = ',')) }",
+    ".libPaths(unique(c(%s, .libPaths()))); pkgs <- %s; inst <- pkgs[pkgs %%in%% rownames(utils::installed.packages())]; if (length(inst) > 0L) { utils::remove.packages(inst); cat(paste(inst, collapse = ',')) }",
+    paste(deparse(cur_libs, width.cutoff = 500L), collapse = ""),
     paste(deparse(pkgs, width.cutoff = 500L), collapse = "")
   )
   rm_out <- tryCatch(
