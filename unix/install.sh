@@ -10,10 +10,10 @@
 # （Ubuntu 預設沒有 curl，所以用 wget；兩行做的事一樣。）
 #
 # 它做的事和 Windows 的 windows/install.ps1 一樣：
-# 1. 找電腦上的 R；沒有、比 CRAN 的前一版還舊（套件庫不再替它編好套件），或是 macOS 上
-#    Homebrew 的 R（沒有編好的套件，每個都要編譯），就裝最新版：
-#    macOS 用 CRAN 的官方安裝檔（Apple 晶片或 Intel），Ubuntu 用 CRAN 的 apt 套件庫，
-#    並裝好套件需要的系統函式庫。這一步會問一次電腦的密碼（輸入時畫面不會顯示）；
+# 1. 優先透過 rig（R Installation Manager）管理與安裝最新版 R（支援終端機直接使用 rig run）；
+#    若電腦已有夠新且非 Homebrew source-only 的 R 則不重裝；若 rig 下載或安裝失敗，自動降級改用
+#    macOS CRAN 官方安裝檔或 Ubuntu CRAN apt 套件庫，並裝好套件需要的系統函式庫。
+#    這一步會問一次電腦的密碼（輸入時畫面不會顯示）；
 # 2. 用這個 R 執行 kitverse 的 install.R：裝 kitverse 與它需要的套件（已編譯好的版本：
 #    macOS 從 r-universe，Ubuntu 從 Posit Package Manager）、檢查這台電腦；
 # 3. install.R 最後在桌面建捷徑（kitverse_shortcuts()）：兩個 app 各一個，雙擊就開；
@@ -23,6 +23,7 @@
 #
 # 環境變數（測試、離線用）：
 #   KITVERSE_INSTALL_R=1     不管有沒有 R，都安裝最新版
+#   KITVERSE_NO_RIG=1        跳過 rig，直接改用 CRAN 官方安裝檔／apt
 #   KITVERSE_INSTALL_URL=…   install.R 的位置（網址或本機路徑）
 #   KITVERSE_REPO、KITVERSE_CRAN  套件庫的位置，install.R 會讀（見 install.R）
 
@@ -89,6 +90,72 @@ main() {
     [ "$("$1" -e "cat(getRversion() >= '$2' && getRversion() >= '4.2.0')" 2>/dev/null)" = 'TRUE' ]
   }
 
+  find_rig() {
+    local c
+    for c in "$(command -v rig 2>/dev/null || true)" /usr/local/bin/rig /opt/homebrew/bin/rig; do
+      if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; return 0; fi
+    done
+    return 1
+  }
+
+  install_rig_mac() {
+    local arch file tmp
+    arch="$(uname -m)"
+    if [ "$arch" = 'arm64' ]; then file='rig-latest-macOS-arm64.pkg'; else file='rig-latest-macOS-x86_64.pkg'; fi
+    tmp="/tmp/$file"
+    cyan "== 安裝 rig（R 版本管理工具，讓終端機可直接使用 rig run；若詢問密碼請輸入，輸入時畫面不會顯示）"
+    say "   下載 $file"
+    fetch_to "https://github.com/r-lib/rig/releases/download/latest/$file" "$tmp" || return 1
+    say '   安裝中…'
+    if ! as_root installer -pkg "$tmp" -target /; then
+      rm -f "$tmp"
+      return 1
+    fi
+    rm -f "$tmp"
+    find_rig >/dev/null
+  }
+
+  install_rig_linux() {
+    local arch file tmp
+    arch="$(uname -m)"
+    if [ "$arch" = 'aarch64' ] || [ "$arch" = 'arm64' ]; then
+      file='rig-linux-arm64-latest.tar.gz'
+    else
+      file='rig-linux-x86_64-latest.tar.gz'
+    fi
+    tmp="/tmp/$file"
+    cyan "== 安裝 rig（R 版本管理工具，讓終端機可直接使用 rig run；若詢問密碼請輸入，輸入時畫面不會顯示）"
+    say "   下載 $file"
+    fetch_to "https://github.com/r-lib/rig/releases/download/latest/$file" "$tmp" || return 1
+    say '   安裝中…'
+    if ! as_root tar -xzf "$tmp" -C /usr/local; then
+      rm -f "$tmp"
+      return 1
+    fi
+    rm -f "$tmp"
+    find_rig >/dev/null
+  }
+
+  install_ubuntu_syslibs() {
+    export DEBIAN_FRONTEND=noninteractive
+    as_root apt-get update -qq || return 1
+    as_root apt-get install -y -qq --no-install-recommends \
+      ca-certificates curl gnupg lsb-release \
+      libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libfreetype6-dev \
+      libharfbuzz-dev libfribidi-dev libpng-dev libjpeg-dev libtiff-dev libuv1-dev xdg-utils >/dev/null
+  }
+
+  install_r_with_rig() {
+    local rig_bin="$1"
+    cyan "== 透過 rig 安裝最新版 R（約 2-5 分鐘）"
+    as_root "$rig_bin" add release --without-pak || return 1
+    if [ "$os" = 'Linux' ]; then
+      say '   安裝套件需要的系統函式庫…'
+      install_ubuntu_syslibs || yellow '   （提醒：系統函式庫安裝有警示，後續 kitverse_check() 會再檢查）'
+    fi
+    return 0
+  }
+
   install_r_mac() {
     local arch pkg file
     arch="$(uname -m)"
@@ -138,7 +205,26 @@ main() {
     *) fail "不支援的系統：$os（Windows 請用 windows/install.ps1）" ;;
   esac
 
-  # 1. R：沒有，或比 CRAN 的前一版舊，就裝最新版
+  # 0. rig：預設安裝以便在終端機使用 rig run；若下載/安裝失敗則自動降級改用 CRAN
+  local rig_bin=''
+  if [ -z "${KITVERSE_NO_RIG:-}" ]; then
+    rig_bin="$(find_rig || true)"
+    if [ -n "$rig_bin" ]; then
+      green "✔ 已經有 rig：$rig_bin"
+    else
+      if [ "$os" = 'Darwin' ]; then
+        install_rig_mac || yellow '  rig 安裝未成功，自動改用 CRAN 官方安裝檔。'
+      else
+        install_rig_linux || yellow '  rig 安裝未成功，自動改用 CRAN apt 套件庫。'
+      fi
+      rig_bin="$(find_rig || true)"
+      if [ -n "$rig_bin" ]; then
+        green "✔ rig 已安裝：$rig_bin"
+      fi
+    fi
+  fi
+
+  # 1. R：沒有，或比 CRAN 的前一版舊，就裝最新版（優先用 rig，失敗自動降級 CRAN）
   local minimum rscript
   minimum="$(minimum_r)"
   rscript="$(find_rscript || true)"
@@ -154,7 +240,17 @@ main() {
     elif [ -z "$rscript" ]; then
       yellow '  這台電腦還沒有 R，現在幫你裝。'
     fi
-    if [ "$os" = 'Darwin' ]; then install_r_mac; else install_r_ubuntu; fi
+    local rig_r_ok=0
+    if [ -n "$rig_bin" ]; then
+      if install_r_with_rig "$rig_bin"; then
+        rig_r_ok=1
+      else
+        yellow '  rig 安裝 R 失敗，改用 CRAN 官方安裝方式…'
+      fi
+    fi
+    if [ "$rig_r_ok" -eq 0 ]; then
+      if [ "$os" = 'Darwin' ]; then install_r_mac; else install_r_ubuntu; fi
+    fi
     rscript="$(find_rscript || true)"
     if [ -z "$rscript" ] || ! r_new_enough "$rscript" "$minimum" || r_source_only "$rscript"; then
       fail 'R 裝好了，但找不到可以用的 Rscript'
@@ -173,6 +269,9 @@ main() {
   green '桌面上有三個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新。'
   green '要更新時，雙擊桌面的「KIT 工具更新」（先關掉 app 的終端機視窗）。'
   green '使用時會有一個終端機視窗，app 開著時不要關它；關掉這個視窗就會關閉 app。'
+  if [ -n "$rig_bin" ]; then
+    cyan '進階使用：重開終端機後，可直接輸入 rig run 或 rig list 操作與管理 R。'
+  fi
   if [ "$os" = 'Linux' ]; then
     yellow 'Ubuntu 的桌面捷徑第一次要按右鍵，選「允許啟動」（Allow Launching）。'
   fi

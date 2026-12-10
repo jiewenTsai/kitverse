@@ -33,9 +33,7 @@ plus every package they need (about 90). RStudio is not needed.
    It updates kitverse and every package to the newest version and remakes the shortcuts; press Enter to
    close it. The app shortcuts never update by themselves.
 
-It finds R and installs the latest R from CRAN when there is none or it is older than CRAN's previous release (pre-built packages exist only for the current and previous release; the old R stays); runs
-`install.R` below; and makes the desktop shortcuts (`kitverse::kitverse_shortcuts()`; run it again after
-installing a new R). Running it twice does no harm.
+It installs [rig](https://github.com/r-lib/rig) first (so you can run `rig run` / `rig list` directly in PowerShell), finds R, and installs the latest R via `rig add release --without-pak` when there is none or it is older than CRAN's previous release (automatically falling back to CRAN's official installer if `rig` is unavailable; set `KITVERSE_NO_RIG=1` to skip `rig`; the old R stays). It then runs `install.R` below and makes the desktop shortcuts (`kitverse::kitverse_shortcuts()`; run it again after installing a new R). Running it twice does no harm.
 
 **Double-click instead**: download
 [KIT-install.bat](https://github.com/jiewenTsai/kitverse/releases/latest/download/KIT-install.bat) and
@@ -54,9 +52,7 @@ double-click it; it runs the same line. Windows warns about files from the inter
    wget -qO- https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
    ```
 
-3. When it installs R, it asks once for the computer's password (nothing shows while you type). macOS
-   gets R from CRAN's installer for its chip (Apple or Intel); Ubuntu gets R from CRAN's apt repository,
-   with the system libraries the packages need.
+3. When it installs `rig` or R, it asks once for the computer's password (nothing shows while you type). By default it installs [rig](https://github.com/r-lib/rig) and runs `rig add release --without-pak` (so `rig run` works in Terminal; Ubuntu also installs the system libraries the packages need), automatically falling back to CRAN's macOS `.pkg` installer or Ubuntu CRAN apt repository if `rig` cannot be downloaded.
 4. Shortcuts appear on the desktop: `.command` files on macOS, launchers on Ubuntu (also in the
    application menu; on the Ubuntu desktop, right-click one and choose **Allow Launching** the first
    time). Double-click one to start the app in a terminal window; closing that window stops the app.

@@ -32,7 +32,7 @@
    重建捷徑，最後按 Enter 關閉視窗。捷徑本身不會自動更新。R 太舊時（大約一年後），它會請你再貼一次上面那一行，
    裝新版的 R。
 
-它會：找電腦上的 R，沒有，或比 CRAN 的前一版還舊（套件庫只替最新版和前一版編好套件），就從 CRAN 裝最新版（舊的 R 留著）；再執行下面的 `install.R`；最後建桌面捷徑
+它會：先安裝 [rig](https://github.com/r-lib/rig)（R 版本管理工具，裝完後可直接於 PowerShell 輸入 `rig run` 或 `rig list` 操作 R），再找電腦上的 R；沒有，或比 CRAN 的前一版還舊（套件庫只替最新版和前一版編好套件），就透過 `rig add release --without-pak` 安裝最新版 R（若 `rig` 下載或安裝失敗會自動改用 CRAN 官方安裝檔，舊的 R 留著；若想跳過 `rig` 可設 `KITVERSE_NO_RIG=1`）；接著執行下面的 `install.R`；最後建桌面捷徑
 （`kitverse::kitverse_shortcuts()`，換了新版 R 之後可以再執行一次）。再跑一次沒有關係。
 
 **也可以雙擊安裝**：下載 [KIT-install.bat](https://github.com/jiewenTsai/kitverse/releases/latest/download/KIT-install.bat)，
@@ -50,8 +50,7 @@
    wget -qO- https://raw.githubusercontent.com/jiewenTsai/kitverse/main/unix/install.sh | bash
    ```
 
-3. 要裝 R 時，它會問一次這台電腦的密碼（輸入時畫面不會顯示）。macOS 從 CRAN 下載對應晶片（Apple 晶片或 Intel）的安裝檔；
-   Ubuntu 用 CRAN 的 apt 套件庫，並裝好套件需要的系統函式庫。
+3. 要裝 `rig` 或 R 時，它會問一次這台電腦的密碼（輸入時畫面不會顯示）。預設會先安裝 [rig](https://github.com/r-lib/rig) 並透過 `rig add release --without-pak` 安裝對應系統與晶片的最新版 R（終端機可直接用 `rig run`），Ubuntu 也會裝好套件需要的系統函式庫；若 `rig` 無法下載，會自動改用 CRAN 官方安裝檔（macOS）或 CRAN apt 套件庫（Ubuntu）。
 4. 桌面上會多三個捷徑：macOS 是 `.command` 檔，Ubuntu 是啟動器（應用程式選單裡也有；Ubuntu 桌面上的捷徑第一次要按右鍵，選「**允許啟動**」）。
    雙擊就在終端機視窗開啟 app；關掉這個視窗就會關閉 app。「KIT 工具更新」和 Windows 一樣。
 

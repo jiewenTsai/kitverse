@@ -1,12 +1,12 @@
-# KIT 研究工具：Windows 一鍵安裝
+﻿# KIT 研究工具：Windows 一鍵安裝
 #
 # 學員在「終端機」或「Windows PowerShell」（按 Win+X 打開）貼上這一行，按 Enter：
 #
 #   irm https://raw.githubusercontent.com/jiewenTsai/kitverse/main/windows/install.ps1 | iex
 #
 # 它做三件事：
-# 1. 找電腦上的 R；沒有，或比 CRAN 的前一版還舊（套件庫不再替它編好套件），就從 CRAN 下載
-#    最新版 R 的官方安裝檔，靜默安裝（舊的 R 留著不刪），桌面捷徑會改用新的 R
+# 1. 優先透過 rig（R Installation Manager）管理與安裝最新版 R（支援 PowerShell 直接使用 rig run）；
+#    若電腦已有夠新的 R 則不重裝；若 rig 下載或安裝失敗，自動降級改用 CRAN 官方安裝檔（舊的 R 留著不刪）
 #    （如果 Windows 問「是否允許變更」，按「是」）；
 # 2. 用這個 R 執行 kitverse 的 install.R：裝 kitverse 與它需要的套件（r-universe 已編譯好的版本，
 #    不用 Rtools）、檢查這台電腦（真的開一次兩個 app）；
@@ -17,6 +17,7 @@
 #
 # 環境變數（測試、離線用）：
 #   KITVERSE_INSTALL_R=1     不管有沒有 R，都安裝最新版
+#   KITVERSE_NO_RIG=1        跳過 rig，直接改用 CRAN 官方安裝檔
 #   KITVERSE_INSTALL_URL=…   install.R 的位置（網址或本機路徑）
 #   KITVERSE_REPO、KITVERSE_CRAN  套件庫的位置，install.R 會讀（見 install.R）
 
@@ -94,8 +95,57 @@
     return ($out -eq 'TRUE')
   }
 
+  function Find-Rig {
+    $cmd = Get-Command rig -ErrorAction SilentlyContinue
+    if ($cmd -and (Test-Path $cmd.Source)) { return $cmd.Source }
+    foreach ($cand in @(
+      "$env:ProgramFiles\rig\rig.exe",
+      "$env:ProgramFiles\rig\bin\rig.exe",
+      "$env:LOCALAPPDATA\Programs\rig\rig.exe",
+      "$env:USERPROFILE\scoop\shims\rig.exe"
+    )) {
+      if (Test-Path $cand) { return $cand }
+    }
+    return $null
+  }
+
+  function Refresh-RigPath($rigExe) {
+    $extra = @()
+    if ($rigExe) { $extra += (Split-Path $rigExe -Parent) }
+    foreach ($d in @("$env:ProgramFiles\rig", "$env:ProgramFiles\rig\bin")) {
+      if (Test-Path $d) { $extra += $d }
+    }
+    foreach ($d in ($extra | Select-Object -Unique)) {
+      if ($env:Path -notlike "*$d*") { $env:Path = "$d;$env:Path" }
+    }
+  }
+
+  function Install-Rig {
+    $arch = $env:PROCESSOR_ARCHITECTURE
+    $file = if ($arch -eq 'ARM64') { 'rig-windows-arm64-latest.exe' } else { 'rig-windows-latest.exe' }
+    $url = "https://github.com/r-lib/rig/releases/download/latest/$file"
+    $exe = Join-Path $env:TEMP $file
+    Say '== 安裝 rig（R 版本管理工具，讓 PowerShell 可直接使用 rig run）' 'Cyan'
+    Say "   下載 $file"
+    Invoke-WebRequest $url -OutFile $exe -UseBasicParsing -TimeoutSec 60
+    Say '   安裝中…'
+    $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+    Remove-Item $exe -ErrorAction SilentlyContinue
+    if ($p.ExitCode -ne 0) { throw "rig 安裝程式沒有完成（代碼 $($p.ExitCode)）" }
+    $rig = Find-Rig
+    if (-not $rig) { throw 'rig 裝好了，但找不到 rig.exe' }
+    Refresh-RigPath $rig
+    return $rig
+  }
+
+  function Install-RWithRig($rig) {
+    Say '== 透過 rig 安裝最新版 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
+    & $rig add release --without-pak
+    if ($LASTEXITCODE -ne 0) { throw "rig add release 沒有完成（代碼 $LASTEXITCODE）" }
+  }
+
   function Install-R {
-    Say '== 安裝 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
+    Say '== 從 CRAN 安裝 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
     $page = (Invoke-WebRequest "$cran/release.html" -UseBasicParsing).Content
     if ($page -notmatch 'URL=(R-[0-9.]+-win\.exe)') { throw '在 CRAN 找不到 R 的安裝檔' }
     $file = $Matches[1]
@@ -111,7 +161,25 @@
   Say ''
   Say '=== KIT 研究工具：安裝 ===' 'Cyan'
 
-  # 1. R：沒有，或比 CRAN 的前一版舊，就裝最新版（舊的 R 留著，不刪）
+  # 0. rig：預設安裝以便在 PowerShell 使用 rig run；若下載/安裝失敗則自動降級改用 CRAN
+  $rig = $null
+  if (-not $env:KITVERSE_NO_RIG) {
+    $rig = Find-Rig
+    if ($rig) {
+      Refresh-RigPath $rig
+      Say "✔ 已經有 rig：$rig" 'Green'
+    } else {
+      try {
+        $rig = Install-Rig
+        Say "✔ rig 已安裝：$rig" 'Green'
+      } catch {
+        Say "  rig 安裝未成功（$($_.Exception.Message)），自動改用 CRAN 官方安裝檔。" 'Yellow'
+        $rig = $null
+      }
+    }
+  }
+
+  # 1. R：沒有，或比 CRAN 的前一版舊，就裝最新版（優先用 rig，失敗自動降級 CRAN；舊的 R 留著不刪）
   $minimum = Get-MinimumR
   $rscript = Find-Rscript
   if ($rscript -and -not $env:KITVERSE_INSTALL_R -and (Test-RNewEnough $rscript $minimum)) {
@@ -125,7 +193,18 @@
     } elseif (-not $rscript) {
       Say '  這台電腦還沒有 R，現在幫你裝。' 'Yellow'
     }
-    try { Install-R } catch { Fail "安裝 R 失敗：$($_.Exception.Message)"; return }
+    $installed_ok = $false
+    if ($rig) {
+      try {
+        Install-RWithRig $rig
+        $installed_ok = $true
+      } catch {
+        Say "  rig 安裝 R 失敗（$($_.Exception.Message)），改用 CRAN 官方安裝檔…" 'Yellow'
+      }
+    }
+    if (-not $installed_ok) {
+      try { Install-R } catch { Fail "安裝 R 失敗：$($_.Exception.Message)"; return }
+    }
     $rscript = Find-Rscript
     if (-not $rscript -or -not (Test-RNewEnough $rscript $minimum)) { Fail 'R 裝好了，但找不到可以用的 Rscript.exe'; return }
     Say "✔ R $(Get-RVersion $rscript) 已安裝：$rscript" 'Green'
@@ -143,4 +222,7 @@
   Say '桌面上有三個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新。' 'Green'
   Say '要更新時，雙擊桌面的「KIT 工具更新」（先關掉 app 的黑色視窗）。' 'Green'
   Say '使用時會有一個黑色視窗，app 開著時不要關它；關掉黑色視窗就會關閉 app。' 'Green'
+  if ($rig) {
+    Say '進階使用：重開 PowerShell 後，可直接輸入 rig run 或 rig list 操作與管理 R。' 'Cyan'
+  }
 }
