@@ -65,8 +65,9 @@ main() {
   find_rscript() {
     local c
     for c in /Library/Frameworks/R.framework/Resources/bin/Rscript \
-             "$(command -v Rscript 2>/dev/null)" \
-             /usr/local/bin/Rscript /usr/bin/Rscript /opt/R/current/bin/Rscript; do
+             /usr/local/bin/Rscript \
+             "$(command -v Rscript 2>/dev/null || true)" \
+             /usr/bin/Rscript /opt/R/current/bin/Rscript; do
       if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; return 0; fi
     done
     return 1

@@ -120,6 +120,16 @@
     }
   }
 
+  function Test-IsAdmin {
+    try {
+      $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+      $pr = New-Object Security.Principal.WindowsPrincipal($id)
+      return $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+      return $false
+    }
+  }
+
   function Install-Rig {
     $arch = $env:PROCESSOR_ARCHITECTURE
     $file = if ($arch -eq 'ARM64') { 'rig-windows-arm64-latest.exe' } else { 'rig-windows-latest.exe' }
@@ -127,11 +137,17 @@
     $exe = Join-Path $env:TEMP $file
     Say '== 安裝 rig（R 版本管理工具，讓 PowerShell 可直接使用 rig run）' 'Cyan'
     Say "   下載 $file"
-    Invoke-WebRequest $url -OutFile $exe -UseBasicParsing -TimeoutSec 60
-    Say '   安裝中…'
-    $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
-    Remove-Item $exe -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0) { throw "rig 安裝程式沒有完成（代碼 $($p.ExitCode)）" }
+    try {
+      Invoke-WebRequest $url -OutFile $exe -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+      if (-not (Test-Path $exe) -or (Get-Item $exe).Length -le 0) {
+        throw '下載的 rig 安裝檔為空'
+      }
+      Say '   安裝中…'
+      $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru -ErrorAction Stop
+      if ($p.ExitCode -ne 0) { throw "rig 安裝程式沒有完成（代碼 $($p.ExitCode)）" }
+    } finally {
+      Remove-Item $exe -ErrorAction SilentlyContinue
+    }
     $rig = Find-Rig
     if (-not $rig) { throw 'rig 裝好了，但找不到 rig.exe' }
     Refresh-RigPath $rig
@@ -140,22 +156,30 @@
 
   function Install-RWithRig($rig) {
     Say '== 透過 rig 安裝最新版 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
-    & $rig add release --without-pak
-    if ($LASTEXITCODE -ne 0) { throw "rig add release 沒有完成（代碼 $LASTEXITCODE）" }
+    if (Test-IsAdmin) {
+      & $rig add release --without-pak
+      if ($LASTEXITCODE -ne 0) { throw "rig add release 沒有完成（代碼 $LASTEXITCODE）" }
+    } else {
+      $p = Start-Process $rig -ArgumentList 'add', 'release', '--without-pak' -Verb RunAs -Wait -PassThru -ErrorAction Stop
+      if ($p.ExitCode -ne 0) { throw "rig add release 沒有完成（代碼 $($p.ExitCode)）" }
+    }
   }
 
   function Install-R {
     Say '== 從 CRAN 安裝 R（約 2-5 分鐘；如果 Windows 問「是否允許變更」，請按「是」）' 'Cyan'
-    $page = (Invoke-WebRequest "$cran/release.html" -UseBasicParsing).Content
+    $page = (Invoke-WebRequest "$cran/release.html" -UseBasicParsing -ErrorAction Stop).Content
     if ($page -notmatch 'URL=(R-[0-9.]+-win\.exe)') { throw '在 CRAN 找不到 R 的安裝檔' }
     $file = $Matches[1]
     $exe = Join-Path $env:TEMP $file
     Say "   下載 $file"
-    Invoke-WebRequest "$cran/$file" -OutFile $exe -UseBasicParsing
-    Say '   安裝中…'
-    $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
-    Remove-Item $exe -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0) { throw "R 的安裝程式沒有完成（代碼 $($p.ExitCode)）" }
+    try {
+      Invoke-WebRequest "$cran/$file" -OutFile $exe -UseBasicParsing -ErrorAction Stop
+      Say '   安裝中…'
+      $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru -ErrorAction Stop
+      if ($p.ExitCode -ne 0) { throw "R 的安裝程式沒有完成（代碼 $($p.ExitCode)）" }
+    } finally {
+      Remove-Item $exe -ErrorAction SilentlyContinue
+    }
   }
 
   Say ''
