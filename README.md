@@ -26,12 +26,10 @@ plus every package they need (about 90). RStudio is not needed.
    ```
 
 3. Wait until it finishes (5–15 minutes the first time). If Windows asks to allow changes, choose Yes.
-4. Three shortcuts appear on the desktop, named in Chinese: one for kitsUI, one for kitJoin and one for updating (step 5).
-   Double-click one to start that app; no RStudio needed. A black window stays open while the app runs;
+4. Four shortcuts appear on the desktop, named in Chinese: one for kitsUI, one for kitJoin, one for updating (step 5), and one for cleanly uninstalling KIT tools and AI MCP links (never touches your research data).
+   Double-click one of the first two to start that app; no RStudio needed. A black window stays open while the app runs;
    closing it stops the app.
-5. **Updating**: double-click the third shortcut ("KIT tools update", in Chinese) after closing the apps.
-   It updates kitverse and every package to the newest version and remakes the shortcuts; press Enter to
-   close it. The app shortcuts never update by themselves.
+5. **Updating / Uninstalling**: double-click the third shortcut ("KIT tools update", in Chinese) after closing the apps to update kitverse and all packages and remake the shortcuts; double-click the fourth shortcut ("KIT tools uninstall", in Chinese, or run `kitverse::kitverse_uninstall()`) to cleanly unregister `kitmcp`, remove the KIT R packages, and remove the desktop shortcuts without touching your data.
 
 It installs [rig](https://github.com/r-lib/rig) first (so you can run `rig run` / `rig list` directly in PowerShell), finds R, and installs the latest R and `pak` via `rig add release` when there is none or it is older than CRAN's previous release (automatically falling back to CRAN's official installer if `rig` is unavailable; set `KITVERSE_NO_RIG=1` to skip `rig`; the old R stays). It then runs `install.R` below and makes the desktop shortcuts (`kitverse::kitverse_shortcuts()`; run it again after installing a new R). Running it twice does no harm.
 

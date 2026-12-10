@@ -95,7 +95,11 @@ ktv_shortcut_apps <- function(windows = .Platform$OS.type == "windows") {
     # 原文：KIT 工具更新
     list(name = "KIT \u5de5\u5177\u66f4\u65b0", expr = "kitverse:::ktv_shortcut_update()",
          # 原文：雙擊更新 KIT 的套件（請先關掉所有 app 的 | ）
-         tip = paste0("\u96d9\u64ca\u66f4\u65b0 KIT \u7684\u5957\u4ef6\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 app \u7684", window, "\uff09"))
+         tip = paste0("\u96d9\u64ca\u66f4\u65b0 KIT \u7684\u5957\u4ef6\uff08\u8acb\u5148\u95dc\u6389\u6240\u6709 app \u7684", window, "\uff09")),
+    # 原文：KIT 工具解除安裝
+    list(name = "KIT \u5de5\u5177\u89e3\u9664\u5b89\u88dd", expr = "kitverse:::ktv_shortcut_uninstall()",
+         # 原文：雙擊解除安裝 KIT 工具與 AI 連線（不會刪到你的研究資料，請先關掉所有 app 的 | ）
+         tip = paste0("\u96d9\u64ca\u89e3\u9664\u5b89\u88dd KIT \u5de5\u5177\u8207 AI \u9023\u7dda\uff08\u4e0d\u6703\u522a\u5230\u4f60\u7684\u7814\u7a76\u8cc7\u6599\uff0c\u8acb\u5148\u95dc\u6389\u6240\u6709 app \u7684", window, "\uff09"))
   )
 }
 
@@ -177,6 +181,182 @@ ktv_shortcut_update <- function() {
   wait()
 }
 
+#' KIT packages removed by kitverse_uninstall()
+#' @noRd
+ktv_uninstall_packages <- function() {
+  c("kitmcp", "kitverse", "kitsUI", "kitJoin", "kits", "kitDesign")
+}
+
+#' Remove the KIT desktop shortcuts (and Linux application menu launchers)
+#' @noRd
+ktv_remove_shortcuts_ps <- function(apps = ktv_shortcut_apps(windows = TRUE), dir = NULL) {
+  q <- function(x) paste0("'", gsub("'", "''", x, fixed = TRUE), "'")
+  win <- function(x) gsub("/", "\\", x, fixed = TRUE)
+  folder <- if (is.null(dir)) "[Environment]::GetFolderPath('Desktop')" else q(win(dir))
+  one <- function(a) {
+    c(
+      sprintf("$p = Join-Path $dir %s", q(paste0(a$name, ".lnk"))),
+      "if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force; $p }"
+    )
+  }
+  c(
+    "$ErrorActionPreference = 'Stop'",
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+    sprintf("$dir = %s", folder),
+    "if (Test-Path $dir) {",
+    unlist(lapply(apps, one)),
+    "}"
+  )
+}
+
+#' Remove desktop shortcuts created by kitverse_shortcuts()
+#' @noRd
+ktv_remove_shortcuts <- function(dir = NULL) {
+  if (.Platform$OS.type == "windows") {
+    script <- tempfile(fileext = ".ps1")
+    on.exit(unlink(script), add = TRUE)
+    ktv_write_utf8_bom(ktv_remove_shortcuts_ps(ktv_shortcut_apps(windows = TRUE), dir = dir), script)
+    out <- tryCatch(
+      suppressWarnings(system2(
+        "powershell.exe",
+        c("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", shQuote(script)),
+        stdout = TRUE, stderr = TRUE
+      )),
+      error = function(e) character(0)
+    )
+    return(invisible(out[nzchar(trimws(out))]))
+  }
+  sys <- Sys.info()[["sysname"]]
+  removed <- character(0)
+  if (identical(sys, "Darwin")) {
+    d <- if (is.null(dir)) file.path(path.expand("~"), "Desktop") else dir
+    for (a in ktv_shortcut_apps(windows = FALSE)) {
+      p <- file.path(d, paste0(a$name, ".command"))
+      if (file.exists(p) && unlink(p) == 0L) removed <- c(removed, p)
+    }
+  } else if (identical(sys, "Linux")) {
+    d <- if (is.null(dir)) ktv_linux_desktop() else dir
+    menu <- file.path(Sys.getenv("XDG_DATA_HOME", file.path(path.expand("~"), ".local", "share")),
+                      "applications")
+    ids <- c("kit-kitsui", "kit-kitjoin", "kit-update", "kit-uninstall")
+    for (folder in unique(c(d, menu))) {
+      for (id in ids) {
+        p <- file.path(folder, paste0(id, ".desktop"))
+        if (file.exists(p) && unlink(p) == 0L) removed <- c(removed, p)
+      }
+    }
+  }
+  invisible(removed)
+}
+
+#' Uninstall kitverse, KIT packages, AI MCP registrations, and desktop shortcuts
+#'
+#' Cleanly removes KIT tools without touching any research data or R itself:
+#' (1) unregisters `kitmcp` from all detected AI tools and removes its rule blocks,
+#' (2) removes the KIT R packages (`kitmcp`, `kitverse`, `kitsUI`, `kitJoin`, `kits`, `kitDesign`),
+#' and (3) removes the desktop shortcuts created by [kitverse_shortcuts()].
+#'
+#' @param confirm If `TRUE`, asks the user to type `y` before uninstalling.
+#' @param remove_shortcuts If `TRUE`, also removes desktop shortcuts.
+#' @param shortcut_dir Optional directory for shortcuts (`NULL` = desktop).
+#' @return A list summarizing what was removed (invisibly).
+#' @export
+kitverse_uninstall <- function(confirm = interactive(),
+                               remove_shortcuts = TRUE,
+                               shortcut_dir = NULL) {
+  ktv_load_all()
+  say <- ktv_say
+  rscript <- ktv_rscript()
+  pkgs <- ktv_uninstall_packages()
+
+  # 原文：== KIT 工具解除安裝（完全不會刪到你的研究資料，也不會移除 R 本身）
+  say("== KIT \u5de5\u5177\u89e3\u9664\u5b89\u88dd\uff08\u5b8c\u5168\u4e0d\u6703\u522a\u5230\u4f60\u7684\u7814\u7a76\u8cc7\u6599\uff0c\u4e5f\u4e0d\u6703\u79fb\u9664 R \u672c\u8eab\uff09")
+  say("   1. \u89e3\u9664\u6240\u6709 AI \u5de5\u5177\u7684 kitmcp \u9023\u7dda\u8207\u898f\u5247")
+  say("   2. \u79fb\u9664 kitverse \u7cfb\u5217 R \u5957\u4ef6\uff08", paste(pkgs, collapse = ", "), "\uff09")
+  if (isTRUE(remove_shortcuts)) {
+    say("   3. \u79fb\u9664\u684c\u9762\u4e0a\u7684 KIT \u6377\u5f91")
+  }
+  say("")
+
+  if (isTRUE(confirm)) {
+    say("\u8acb\u78ba\u8a8d\u5df2\u5148\u95dc\u6389\u6240\u6709 KIT app \u7684", ktv_app_window(), "\u3002")
+    cat("\u78ba\u5b9a\u8981\u89e3\u9664\u5b89\u88dd\u55ce\uff1f\u8acb\u8f38\u5165 y \u5f8c\u6309 Enter\uff08\u76f4\u63a5\u6309 Enter \u53d6\u6d88\uff09\uff1a")
+    ans <- tryCatch(trimws(tolower(readLines(file("stdin"), n = 1))), error = function(e) "")
+    if (!identical(ans, "y") && !identical(ans, "yes")) {
+      say("\u5df2\u53d6\u6d88\u89e3\u9664\u5b89\u88dd\u3002")
+      return(invisible(list(status = "cancelled")))
+    }
+  }
+
+  # 1/3 Unregister kitmcp from all AI tools and rules
+  say("== 1/3 \u89e3\u9664 AI \u5de5\u5177\u7684 kitmcp \u9023\u7dda\u8207\u898f\u5247")
+  unreg_clients <- character(0)
+  tryCatch({
+    if (requireNamespace("kitmcp", quietly = TRUE) &&
+        "kit_mcp_unregister" %in% getNamespaceExports("kitmcp")) {
+      u <- kitmcp::kit_mcp_unregister(clients = "all", remove_rules = TRUE)
+      unreg_clients <- u$unregistered
+      if (length(unreg_clients) > 0L) {
+        say("   \u2714 \u5df2\u89e3\u9664\u9023\u7dda\uff1a", paste(unreg_clients, collapse = ", "))
+      } else {
+        say("   \u2714 \u672a\u5075\u6e2c\u5230\u5df2\u9023\u7dda\u7684 AI \u5de5\u5177")
+      }
+    } else {
+      say("   \u2714 \u672a\u5b89\u88dd kitmcp\uff0c\u7565\u904e")
+    }
+  }, error = function(e) {
+    say("   ! \u89e3\u9664 AI \u9023\u7dda\u6642\u767c\u751f\u8b66\u793a\uff1a", conditionMessage(e))
+  })
+
+  # 2/3 Remove KIT R packages in a fresh child Rscript process (avoids Windows DLL lock on loaded packages)
+  say("== 2/3 \u79fb\u9664 kitverse \u7cfb\u5217 R \u5957\u4ef6")
+  rm_expr <- sprintf(
+    "pkgs <- %s; inst <- pkgs[pkgs %%in%% rownames(utils::installed.packages())]; if (length(inst) > 0L) { utils::remove.packages(inst); cat(paste(inst, collapse = ',')) }",
+    paste(deparse(pkgs, width.cutoff = 500L), collapse = "")
+  )
+  rm_out <- tryCatch(
+    suppressWarnings(system2(rscript, c("--vanilla", "--slave", "-e", shQuote(rm_expr)), stdout = TRUE, stderr = TRUE)),
+    error = function(e) character(0)
+  )
+  if (length(rm_out) > 0L && nzchar(trimws(paste(rm_out, collapse = "")))) {
+    say("   \u2714 \u5df2\u79fb\u9664\u5957\u4ef6\uff1a", paste(rm_out, collapse = " "))
+  } else {
+    say("   \u2714 \u76ee\u524d\u6c92\u6709\u9700\u8981\u79fb\u9664\u7684 KIT \u5957\u4ef6")
+  }
+
+  # 3/3 Remove desktop shortcuts
+  removed_sc <- character(0)
+  if (isTRUE(remove_shortcuts)) {
+    say("== 3/3 \u79fb\u9664\u684c\u9762 KIT \u6377\u5f91")
+    removed_sc <- ktv_remove_shortcuts(dir = shortcut_dir)
+    if (length(removed_sc) > 0L) {
+      say("   \u2714 \u5df2\u79fb\u9664 ", length(removed_sc), " \u500b\u6377\u5f91")
+    } else {
+      say("   \u2714 \u684c\u9762\u4e0a\u5df2\u7121 KIT \u6377\u5f91")
+    }
+  }
+
+  say("")
+  say("\u2714 \u89e3\u9664\u5b89\u88dd\u5b8c\u6210\uff08\u4f60\u7684\u7814\u7a76\u8cc7\u6599\u8207 R \u672c\u8eab\u90fd\u6c92\u6709\u88ab\u522a\u9664\uff09\u3002")
+  invisible(list(
+    status = "ok",
+    unregistered = unreg_clients,
+    packages_attempted = pkgs,
+    shortcuts_removed = removed_sc
+  ))
+}
+
+#' What the uninstall shortcut runs (asks for confirmation, then waits for Enter)
+#' @noRd
+ktv_shortcut_uninstall <- function() {
+  ktv_load_all()
+  say <- ktv_say
+  wait <- function() invisible(readLines(file("stdin"), n = 1))
+  kitverse_uninstall(confirm = TRUE, remove_shortcuts = TRUE)
+  say("\u6309 Enter \u95dc\u9589\u9019\u500b\u8996\u7a97\u3002")
+  wait()
+}
+
 #' The one-line installer for this system: where to paste it, and the line
 #' @noRd
 ktv_install_line <- function(sysname = Sys.info()[["sysname"]]) {
@@ -231,7 +411,7 @@ ktv_shortcuts_linux <- function(apps, rscript, dir = NULL) {
                     "applications")
   dirs <- unique(c(dir, menu))
   for (d in dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
-  ids <- c("kit-kitsui", "kit-kitjoin", "kit-update")
+  ids <- c("kit-kitsui", "kit-kitjoin", "kit-update", "kit-uninstall")
   made <- character(0)
   for (i in seq_along(apps)) {
     lines <- ktv_shortcut_desktop(apps[[i]], rscript)
