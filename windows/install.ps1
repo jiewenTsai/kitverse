@@ -17,7 +17,8 @@
 #
 # 環境變數（測試、離線用）：
 #   KITVERSE_INSTALL_R=1     不管有沒有 R，都安裝最新版
-#   KITVERSE_NO_RIG=1        跳過 rig，直接改用 CRAN 官方安裝檔
+#   KITVERSE_NO_RIG=1        跳過 rig，直接改用 CRAN 官方安裝檔（沒有系統管理員權限時自動跳過）
+#   KITVERSE_RSCRIPT=…       直接指定要用的 Rscript.exe（電腦教室 R 裝在特殊位置時）
 #   KITVERSE_INSTALL_URL=…   install.R 的位置（網址或本機路徑）
 #   KITVERSE_REPO、KITVERSE_CRAN  套件庫的位置，install.R 會讀（見 install.R）
 
@@ -41,27 +42,48 @@
   # 這台電腦上所有的 R：登錄檔（R 安裝程式寫的「目前版本」）和常見的資料夾，新的版本在前。
   # 不先用登錄檔的：裝了好幾個 R 時，登錄檔可能還指著舊的（例如 4.5.3，資料夾裡有 4.6.2），
   # 開始功能表的 R 是新的，兩邊會各裝一份套件。kitsUI、kitJoin 的 scripts/find_r.ps1 用同一套規則。
+  # 這台電腦上所有的 R：登錄檔（R 安裝程式寫的「目前版本」與每個版本子機碼，含 32 位元與 R64）、
+  # PATH、常見的資料夾，新的版本在前。電腦教室常把 R 裝在 C:\R、D:\R、Program Files (x86)，
+  # 或只登記在登錄檔裡；沒有系統管理員權限時，R 會裝在 %LOCALAPPDATA%\Programs\R。
+  # 不先用登錄檔的「目前版本」：裝了好幾個 R 時，它可能還指著舊的。
   function Find-AllRscript {
     $dirs = @()
     foreach ($hive in 'HKCU:', 'HKLM:') {
-      $key = "$hive\SOFTWARE\R-core\R"
-      if (Test-Path $key) {
+      foreach ($sub in 'SOFTWARE\R-core\R', 'SOFTWARE\R-core\R64', 'SOFTWARE\WOW6432Node\R-core\R') {
+        $key = "$hive\$sub"
+        if (-not (Test-Path $key)) { continue }
         $p = (Get-ItemProperty $key -ErrorAction SilentlyContinue).InstallPath
         if ($p) { $dirs += $p }
+        Get-ChildItem $key -ErrorAction SilentlyContinue | ForEach-Object {
+          $q = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).InstallPath
+          if ($q) { $dirs += $q }
+        }
       }
     }
-    foreach ($root in "$env:ProgramFiles\R", "$env:LOCALAPPDATA\Programs\R") {
-      if (Test-Path $root) {
+    $roots = @("$env:ProgramFiles\R", "${env:ProgramFiles(x86)}\R", "$env:LOCALAPPDATA\Programs\R",
+               "$env:USERPROFILE\Documents\R", 'C:\R', 'D:\R')
+    foreach ($root in $roots) {
+      if ($root -and (Test-Path $root)) {
         # 只看 R-4.5.3 這種資料夾（同一層可能有 bin 之類的別的資料夾）
-        $dirs += Get-ChildItem $root -Directory |
+        $dirs += Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
           Where-Object { $_.Name -match '^R-\d+\.\d+(\.\d+)?$' } |
           ForEach-Object { $_.FullName }
       }
     }
+    # PATH 上的 Rscript（例如 IT 自訂的位置）：往上找到 R 的主資料夾
+    $onPath = Get-Command Rscript.exe -ErrorAction SilentlyContinue
+    if ($onPath -and $onPath.Source) {
+      $d = Split-Path (Split-Path $onPath.Source -Parent) -Parent
+      if ((Split-Path $d -Leaf) -eq 'bin') { $d = Split-Path $d -Parent }
+      $dirs += $d
+    }
     # 版本看資料夾名稱（R-4.6.2）；名稱看不出版本的（自訂的安裝位置）排最後
-    $found = foreach ($d in ($dirs | Select-Object -Unique)) {
-      $exe = Join-Path $d 'bin\Rscript.exe'
-      if (Test-Path $exe) {
+    $found = foreach ($d in ($dirs | Where-Object { $_ } | Select-Object -Unique)) {
+      $exe = $null
+      foreach ($c in (Join-Path $d 'bin\Rscript.exe'), (Join-Path $d 'bin\x64\Rscript.exe')) {
+        if (Test-Path $c) { $exe = $c; break }
+      }
+      if ($exe) {
         $leaf = Split-Path $d -Leaf
         $v = if ($leaf -match '^R-(\d+\.\d+(\.\d+)?)$') { [version]$Matches[1] } else { [version]'0.0' }
         [pscustomobject]@{ Path = $exe; Version = $v }
@@ -70,10 +92,40 @@
     return @($found | Sort-Object Version -Descending | Select-Object -ExpandProperty Path -Unique)
   }
 
+  # 真的跑得動嗎？電腦教室的 AppLocker / 軟體限制原則會擋住某些資料夾裡的程式
+  # （例如使用者資料夾裡的 R）。擋住時回傳錯誤訊息，跑得動回傳 $null。
+  function Test-RscriptRuns($rscript) {
+    try {
+      $out = & $rscript -e "cat('KIT_OK')" 2>&1 | Out-String
+      if ($out -match 'KIT_OK') { return $null }
+      if (-not $out) { $out = "結束代碼 $LASTEXITCODE" }
+      return $out.Trim()
+    } catch {
+      return $_.Exception.Message
+    }
+  }
+
+  $script:blockedR = @()
   function Find-Rscript {
-    $all = Find-AllRscript
-    if ($all.Count -gt 0) { return $all[0] }
+    foreach ($r in (Find-AllRscript)) {
+      $err = Test-RscriptRuns $r
+      if (-not $err) { return $r }
+      $script:blockedR += "$r：$err"
+    }
     return $null
+  }
+
+  function Show-RDiagnosis {
+    Say '  找過這些位置：登錄檔 R-core、PATH、Program Files\R、Program Files (x86)\R、' 'Yellow'
+    Say '  %LOCALAPPDATA%\Programs\R、文件\R、C:\R、D:\R。' 'Yellow'
+    foreach ($b in ($script:blockedR | Select-Object -Unique)) {
+      Say "  找到但執行不了：$b" 'Yellow'
+    }
+    if ($script:blockedR -match '(?i)group policy|applocker|software restriction|系統管理員|已封鎖|blocked') {
+      Say '  這台電腦的管理政策擋住了 R，請電腦教室管理者把 R 加入允許清單，或請他們幫忙安裝 R。' 'Yellow'
+    }
+    Say '  如果你知道 R 裝在哪裡，可以設定 KITVERSE_RSCRIPT 指到 Rscript.exe 再跑一次，例如：' 'Yellow'
+    Say '    $env:KITVERSE_RSCRIPT = "D:\R\R-4.5.2\bin\Rscript.exe"' 'Yellow'
   }
 
   # 最舊可以用的 R：CRAN 的前一版（Old-release）的 x.y。r-universe 與 CRAN 只替最新版和前一版
@@ -175,7 +227,14 @@
     try {
       Invoke-WebRequest "$cran/$file" -OutFile $exe -UseBasicParsing -ErrorAction Stop
       Say '   安裝中…'
-      $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru -ErrorAction Stop
+      $instArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
+      if (-not (Test-IsAdmin)) {
+        # 沒有系統管理員權限（電腦教室常見）：只裝給自己，不跳「是否允許變更」，
+        # 裝在 %LOCALAPPDATA%\Programs\R
+        $instArgs += '/CURRENTUSER'
+        Say '   （沒有系統管理員權限：只裝給目前的使用者）'
+      }
+      $p = Start-Process $exe -ArgumentList $instArgs -Wait -PassThru -ErrorAction Stop
       if ($p.ExitCode -ne 0) { throw "R 的安裝程式沒有完成（代碼 $($p.ExitCode)）" }
     } finally {
       Remove-Item $exe -ErrorAction SilentlyContinue
@@ -187,7 +246,12 @@
 
   # 0. rig：預設安裝以便在 PowerShell 使用 rig run；若下載/安裝失敗則自動降級改用 CRAN
   $rig = $null
-  if (-not $env:KITVERSE_NO_RIG) {
+  $isAdmin = Test-IsAdmin
+  if (-not $env:KITVERSE_NO_RIG -and -not $isAdmin) {
+    # rig 要系統管理員權限才裝得上；電腦教室的學生帳號按不了「是否允許變更」，直接改用只裝給自己的 R
+    Say '  這個帳號沒有系統管理員權限：不裝 rig，需要時改裝只給自己用的 R。' 'Yellow'
+  }
+  if (-not $env:KITVERSE_NO_RIG -and $isAdmin) {
     $rig = Find-Rig
     if ($rig) {
       Refresh-RigPath $rig
@@ -205,7 +269,15 @@
 
   # 1. R：沒有，或比 CRAN 的前一版舊，就裝最新版（優先用 rig，失敗自動降級 CRAN；舊的 R 留著不刪）
   $minimum = Get-MinimumR
-  $rscript = Find-Rscript
+  $rscript = $null
+  if ($env:KITVERSE_RSCRIPT) {
+    if ((Test-Path $env:KITVERSE_RSCRIPT) -and -not (Test-RscriptRuns $env:KITVERSE_RSCRIPT)) {
+      $rscript = $env:KITVERSE_RSCRIPT
+    } else {
+      Say "  KITVERSE_RSCRIPT 指的 $env:KITVERSE_RSCRIPT 不存在或執行不了，改用自動尋找。" 'Yellow'
+    }
+  }
+  if (-not $rscript) { $rscript = Find-Rscript }
   if ($rscript -and -not $env:KITVERSE_INSTALL_R -and (Test-RNewEnough $rscript $minimum)) {
     Say "✔ 已經有 R $(Get-RVersion $rscript)：$rscript" 'Green'
     $count = (Find-AllRscript).Count
@@ -227,10 +299,18 @@
       }
     }
     if (-not $installed_ok) {
-      try { Install-R } catch { Fail "安裝 R 失敗：$($_.Exception.Message)"; return }
+      try { Install-R } catch {
+        Show-RDiagnosis
+        Fail "安裝 R 失敗：$($_.Exception.Message)"
+        return
+      }
     }
     $rscript = Find-Rscript
-    if (-not $rscript -or -not (Test-RNewEnough $rscript $minimum)) { Fail 'R 裝好了，但找不到可以用的 Rscript.exe'; return }
+    if (-not $rscript -or -not (Test-RNewEnough $rscript $minimum)) {
+      Show-RDiagnosis
+      Fail 'R 裝好了，但找不到可以用的 Rscript.exe'
+      return
+    }
     Say "✔ R $(Get-RVersion $rscript) 已安裝：$rscript" 'Green'
   }
 
