@@ -82,8 +82,15 @@ local({
     on.exit(close(con), add = TRUE)
     read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
   }, error = function(e) NULL, warning = function(w) NULL)
+  # A small file: do not wait the 15 minutes allowed for packages on a host that does not answer
+  old_to <- options(timeout = 30)
   rel <- read_bundle(bundle)
+  # The release's own copy is always the newest; jsDelivr's can be hours old
+  if (is.null(rel) && grepl("raw\\.githubusercontent\\.com/jiewenTsai/kitverse/", bundle)) {
+    rel <- read_bundle("https://github.com/jiewenTsai/kitverse/releases/latest/download/kit-bundle.dcf")
+  }
   if (is.null(rel) && nzchar(cdn_of(bundle))) rel <- read_bundle(cdn_of(bundle))
+  options(old_to)
   # A window closed in the middle of an earlier install leaves 00LOCK folders that make every
   # later install of that package fail; remove the ones older than 10 minutes
   for (lk in Sys.glob(file.path(lib, "00LOCK*"))) {
@@ -118,7 +125,18 @@ local({
       urls <- urls[!is.na(urls) & nzchar(urls)]
       tries <- list(list(), list(revoke = TRUE))
       if (.Platform$OS.type == "windows") tries <- c(tries, list(list(method = "wininet")))
-      for (u in urls) for (t in tries) {
+      # A host that does not answer would hold each try for the whole download timeout (15
+      # minutes): check it first with a short one (libcurl only; wininet is tried anyway)
+      reachable <- function(u) {
+        r <- tryCatch(curlGetHeaders(u, timeout = 20L), error = function(e) {
+          if (grepl("unused argument", conditionMessage(e))) "ok" else NULL
+        })
+        !is.null(r)
+      }
+      for (u in urls) {
+        up <- reachable(u)
+        for (t in tries) {
+        if (!up && is.null(t$method)) next
         if (isTRUE(t$revoke)) Sys.setenv(R_LIBCURL_SSL_REVOKE_BEST_EFFORT = "TRUE")
         ok <- tryCatch({
           suppressWarnings(utils::download.file(u, dest, mode = "wb", quiet = TRUE,
@@ -126,6 +144,7 @@ local({
           file.exists(dest) && file.size(dest) > 0
         }, error = function(e) FALSE)
         if (ok) return(TRUE)
+      }
       }
       FALSE
     }

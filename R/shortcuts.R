@@ -63,6 +63,8 @@ kitverse_shortcuts <- function(dir = NULL) {
     if (length(made) == 0) return(invisible(character(0)))
     # 原文：沒有建出 .lnk 捷徑，改在桌面放了 .cmd 啟動檔（雙擊一樣可以開）
     ktv_say("\u6c92\u6709\u5efa\u51fa .lnk \u6377\u5f91\uff0c\u6539\u5728\u684c\u9762\u653e\u4e86 .cmd \u555f\u52d5\u6a94\uff08\u96d9\u64ca\u4e00\u6a23\u53ef\u4ee5\u958b\uff09")
+    # 原文：如果雙擊後顯示「已被群組原則封鎖」，請打開 R 輸入 kitsUI::run_kitsui() 或 kitJoin::run_kitjoin()
+    ktv_say("   \u5982\u679c\u96d9\u64ca\u5f8c\u986f\u793a\u300c\u5df2\u88ab\u7fa4\u7d44\u539f\u5247\u5c01\u9396\u300d\uff0c\u8acb\u6253\u958b R \u8f38\u5165 kitsUI::run_kitsui() \u6216 kitJoin::run_kitjoin()")
   }
   # 原文：✔ 
   for (f in made) ktv_say("\u2714 ", f)

@@ -339,6 +339,12 @@
       $env:http_proxy = $sysProxy.AbsoluteUri
       Say "  使用 Windows 的 proxy：$($sysProxy.AbsoluteUri)"
     }
+    # 檢查 app 能不能開時，R 要連本機（127.0.0.1）；這不能走 proxy，否則好的安裝會被當成失敗
+    if ($env:https_proxy -or $env:http_proxy) {
+      $np = @('localhost', '127.0.0.1', '::1')
+      if ($env:no_proxy) { $np = @($env:no_proxy) + $np }
+      $env:no_proxy = ($np -join ',')
+    }
   } catch {}
   if (-not $env:R_LIBCURL_SSL_REVOKE_BEST_EFFORT) { $env:R_LIBCURL_SSL_REVOKE_BEST_EFFORT = 'TRUE' }
 

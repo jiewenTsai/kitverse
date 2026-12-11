@@ -1,3 +1,12 @@
+# kitverse 1.0.16
+
+* Behind a campus proxy, the check that the apps start no longer sends 127.0.0.1 through the proxy (it reported good installs as failed); `install.ps1` sets `no_proxy` for local addresses.
+* When raw.githubusercontent.com cannot be read, the release list comes from the GitHub release itself (always the newest) before jsDelivr; each release refreshes jsDelivr's cached copies.
+* `install.bat` saves the installer and reads it as UTF-8, so Windows PowerShell 5.1 shows Chinese text and recognises AppLocker messages when the file comes from jsDelivr.
+* A host that does not answer is skipped after 20 seconds instead of holding each download for 15 minutes; the release list is read with a 30-second limit.
+* Stale `00LOCK` folders are removed before dependencies are installed, too.
+* When `.cmd` launchers replace shortcuts, the installer says how to start the apps from R if a lab policy blocks them.
+
 # kitverse 1.0.15
 
 * Shortcuts and launchers on macOS use an Rscript path that survives an R upgrade (Homebrew `/opt/homebrew/bin/Rscript`, CRAN `R.framework/Resources`).

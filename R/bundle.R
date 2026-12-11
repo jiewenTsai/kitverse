@@ -35,7 +35,8 @@ ktv_bundle_url <- function() {
 #' \donttest{kitverse_release()}
 #' @export
 kitverse_release <- function(url = ktv_bundle_url()) {
-  old <- options(timeout = max(30, getOption("timeout")))
+  # A small file: 30 seconds, not the 15 minutes the installer allows for packages
+  old <- options(timeout = 30)
   on.exit(options(old), add = TRUE)
   read_one <- function(u) tryCatch({
     con <- if (grepl("^https?://", u)) url(u) else file(u)
@@ -43,7 +44,11 @@ kitverse_release <- function(url = ktv_bundle_url()) {
     read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
   }, error = function(e) NULL, warning = function(w) NULL)
   d <- read_one(url)
-  # raw.githubusercontent.com limited or blocked (a whole class on one campus IP): jsDelivr's copy
+  # raw.githubusercontent.com limited or blocked (a whole class on one campus IP): the release's
+  # own copy (always the newest), then jsDelivr's (can be hours old)
+  if (is.null(d) && identical(url, "https://raw.githubusercontent.com/jiewenTsai/kitverse/main/bundle/kit-bundle.dcf")) {
+    d <- read_one("https://github.com/jiewenTsai/kitverse/releases/latest/download/kit-bundle.dcf")
+  }
   cdn <- ktv_jsdelivr(url)
   if (is.null(d) && nzchar(cdn)) d <- read_one(cdn)
   if (is.null(d) || nrow(d) == 0 || anyNA(d[, c("Package", "Version", "URL")])) return(NULL)
@@ -96,6 +101,7 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
     "  !is.na(min) && utils::compareVersion(read.dcf(path, 'Version')[1, 1], min) < 0",
     "}",
     "todo <- unique(needs$pkg[mapply(too_old, needs$pkg, needs$min)])",
+    ktv_unlock_line(),
     sprintf("if (length(todo) > 0) install.packages(todo, lib = lib, quiet = %s)", quiet),
     # Each file from its first address that works (see install.R: some Windows computers cannot
     # open github.com from R, and some networks block the certificate revocation check)
@@ -103,7 +109,10 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
     "  urls <- urls[!is.na(urls) & nzchar(urls)]",
     "  tries <- list(list(), list(revoke = TRUE))",
     "  if (.Platform$OS.type == 'windows') tries <- c(tries, list(list(method = 'wininet')))",
-    "  for (u in urls) for (t in tries) {",
+    "  for (u in urls) {",
+    "  up <- !is.null(tryCatch(curlGetHeaders(u, timeout = 20L), error = function(e) if (grepl('unused argument', conditionMessage(e))) 'ok' else NULL))",
+    "  for (t in tries) {",
+    "    if (!up && is.null(t$method)) next",
     "    if (isTRUE(t$revoke)) Sys.setenv(R_LIBCURL_SSL_REVOKE_BEST_EFFORT = 'TRUE')",
     "    ok <- tryCatch({",
     "      suppressWarnings(utils::download.file(u, dest, mode = 'wb', quiet = TRUE,",
@@ -112,13 +121,13 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
     "    }, error = function(e) FALSE)",
     "    if (ok) return(TRUE)",
     "  }",
+    "  }",
     "  FALSE",
     "}",
     sprintf("urls <- %s", ktv_deparse(rel$url)),
     sprintf("mirrors <- %s", ktv_deparse(rel$mirror)),
     sprintf("cdn <- %s", ktv_deparse(vapply(rel$url, ktv_jsdelivr, character(1), USE.NAMES = FALSE))),
     "files <- character(0)",
-    ktv_unlock_line(),
     "for (i in seq_along(urls)) {",
     "  dest <- file.path(tempdir(), basename(urls[i]))",
     "  if (fetch(c(urls[i], mirrors[i], cdn[i]), dest)) files <- c(files, dest)",

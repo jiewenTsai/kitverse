@@ -298,6 +298,13 @@ ktv_check_app <- function(app, timeout = 120) {
   t0 <- Sys.time()
   system2(ktv_rscript(), shQuote(script), stdout = log, stderr = log, wait = FALSE)
   url <- sprintf("http://127.0.0.1:%d/", port)
+  # A campus proxy (http_proxy) would also get this local address and the check would time out
+  old_np <- Sys.getenv(c("no_proxy", "NO_PROXY"), unset = NA)
+  np <- paste(c(stats::na.omit(old_np[1]), "localhost", "127.0.0.1", "::1"), collapse = ",")
+  Sys.setenv(no_proxy = np, NO_PROXY = np)
+  on.exit(for (nm in names(old_np)) {
+    if (is.na(old_np[[nm]])) Sys.unsetenv(nm) else do.call(Sys.setenv, stats::setNames(list(old_np[[nm]]), nm))
+  }, add = TRUE)
   ok <- FALSE
   while (as.numeric(difftime(Sys.time(), t0, units = "secs")) < timeout) {
     Sys.sleep(1)

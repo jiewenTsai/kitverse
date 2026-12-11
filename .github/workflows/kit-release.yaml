@@ -58,3 +58,11 @@ jobs:
           git commit -m "KIT release ${{ steps.release.outputs.tag }}"
           git pull --rebase --quiet origin main
           git push origin HEAD:main
+
+      - name: Refresh jsDelivr's copies (it keeps files from @main for up to 12 hours)
+        if: steps.release.outputs.released == 'true'
+        run: |
+          for f in bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh; do
+            curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" >/dev/null || true
+          done
+          curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@kit-release/" >/dev/null || true

@@ -155,6 +155,11 @@ rel$URL <- sprintf("https://raw.githubusercontent.com/%s/kitverse/kit-release/%s
 out <- if (dry_run) file.path(work, "kit-bundle.dcf") else "bundle/kit-bundle.dcf"
 dir.create(dirname(out), showWarnings = FALSE)
 write.dcf(rel[, c("Tag", "Package", "Version", "URL", "Mirror", "Needs")], out, width = 1000)
+# The list also as a release file: github.com/<owner>/kitverse/releases/latest/download/kit-bundle.dcf
+# is always the newest, when raw.githubusercontent.com is limited and jsDelivr still has an old copy
+if (!dry_run) {
+  run("gh", c("release", "upload", tag, out, "--clobber", "--repo", paste0(owner, "/kitverse")))
+}
 gha_output("released", if (dry_run) "false" else "true")
 gha_output("tag", tag)
 if (dry_run) {
