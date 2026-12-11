@@ -5,12 +5,12 @@ test_that("ktv_shortcut_ps() makes a shortcut per app, one for updating, and one
   # Saved under an ASCII name, then renamed (Chinese names fail on an English Windows)
   expect_equal(sum(ps == "$l = $sh.CreateShortcut($tmp)"), 4)
   expect_equal(sum(grepl("^Move-Item -LiteralPath \\$tmp", ps)), 4)
-  expect_true("[Console]::OutputEncoding = [Text.Encoding]::UTF8" %in% ps)
+  expect_true("try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}" %in% ps)
   expect_true("$l.TargetPath = 'C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\Rscript.exe'" %in% ps)
-  expect_true("$l.Arguments = '-e \"kitsUI::run_kitsui()\"'" %in% ps)
-  expect_true("$l.Arguments = '-e \"kitJoin::run_kitjoin()\"'" %in% ps)
-  expect_true("$l.Arguments = '-e \"kitverse:::ktv_shortcut_update()\"'" %in% ps)
-  expect_true("$l.Arguments = '-e \"kitverse:::ktv_shortcut_uninstall()\"'" %in% ps)
+  expect_true(any(startsWith(ps, "$l.Arguments = '-e \"tryCatch(kitsUI::run_kitsui(), error = function(e)")))
+  expect_true(any(startsWith(ps, "$l.Arguments = '-e \"tryCatch(kitJoin::run_kitjoin(), error = function(e)")))
+  expect_true(any(startsWith(ps, "$l.Arguments = '-e \"tryCatch(kitverse:::ktv_shortcut_update(), error = function(e)")))
+  expect_true(any(startsWith(ps, "$l.Arguments = '-e \"tryCatch(kitverse:::ktv_shortcut_uninstall(), error = function(e)")))
   expect_true(exists("ktv_shortcut_update", mode = "function"))
   expect_true(exists("ktv_shortcut_uninstall", mode = "function"))
   # 檔名是工具的中文名稱：KIT 量尺建構工具、KIT 資料處理工具
@@ -89,4 +89,28 @@ test_that("ktv_remove_shortcuts_ps() targets all 4 KIT shortcuts and ktv_uninsta
     ktv_uninstall_packages(),
     c("kitmcp", "kitverse", "kitsUI", "kitJoin", "kits", "kitDesign")
   )
+})
+
+test_that("Windows shortcuts show errors and wait instead of closing at once", {
+  g <- ktv_guard_expr("stop('boom')")
+  expect_silent(parse(text = g))
+  expect_match(g, "readLines(file('stdin'), n = 1)", fixed = TRUE)
+  expect_false(grepl('"', g, fixed = TRUE))  # goes inside -e "..."
+})
+
+test_that("ktv_base64() matches the standard encoding", {
+  expect_identical(ktv_base64(charToRaw("Man is")), "TWFuIGlz")
+  expect_identical(ktv_base64(charToRaw("ab")), "YWI=")
+  expect_identical(ktv_base64(charToRaw("a")), "YQ==")
+  expect_identical(ktv_base64(raw(0)), "")
+})
+
+test_that("the .cmd fallback writes launchers that run this R with the guarded call", {
+  d <- withr::local_tempdir()
+  made <- ktv_shortcuts_cmd(ktv_shortcut_apps(windows = TRUE), rscript = "C:/R/100%/bin/Rscript.exe", dir = d)
+  expect_length(made, 4L)
+  txt <- rawToChar(readBin(made[1], "raw", 1e4))
+  expect_match(txt, "chcp 65001", fixed = TRUE)
+  expect_match(txt, '"C:\\R\\100%%\\bin\\Rscript.exe" -e "tryCatch(', fixed = TRUE)
+  expect_match(txt, "if errorlevel 1 pause", fixed = TRUE)
 })

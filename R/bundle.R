@@ -37,11 +37,15 @@ ktv_bundle_url <- function() {
 kitverse_release <- function(url = ktv_bundle_url()) {
   old <- options(timeout = max(30, getOption("timeout")))
   on.exit(options(old), add = TRUE)
-  d <- tryCatch({
-    con <- if (grepl("^https?://", url)) url(url) else file(url)
+  read_one <- function(u) tryCatch({
+    con <- if (grepl("^https?://", u)) url(u) else file(u)
     on.exit(close(con), add = TRUE)
     read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
   }, error = function(e) NULL, warning = function(w) NULL)
+  d <- read_one(url)
+  # raw.githubusercontent.com limited or blocked (a whole class on one campus IP): jsDelivr's copy
+  cdn <- ktv_jsdelivr(url)
+  if (is.null(d) && nzchar(cdn)) d <- read_one(cdn)
   if (is.null(d) || nrow(d) == 0 || anyNA(d[, c("Package", "Version", "URL")])) return(NULL)
   data.frame(pkg = d[, "Package"], version = d[, "Version"], url = d[, "URL"],
              mirror = ifelse(is.na(d[, "Mirror"]), "", d[, "Mirror"]),
@@ -112,10 +116,12 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
     "}",
     sprintf("urls <- %s", ktv_deparse(rel$url)),
     sprintf("mirrors <- %s", ktv_deparse(rel$mirror)),
+    sprintf("cdn <- %s", ktv_deparse(vapply(rel$url, ktv_jsdelivr, character(1), USE.NAMES = FALSE))),
     "files <- character(0)",
+    ktv_unlock_line(),
     "for (i in seq_along(urls)) {",
     "  dest <- file.path(tempdir(), basename(urls[i]))",
-    "  if (fetch(c(urls[i], mirrors[i]), dest)) files <- c(files, dest)",
+    "  if (fetch(c(urls[i], mirrors[i], cdn[i]), dest)) files <- c(files, dest)",
     "  else message('could not download ', basename(urls[i]))",
     "}",
     sprintf("if (length(files) > 0) install.packages(files, lib = lib, repos = NULL, type = 'source', quiet = %s)",
@@ -124,4 +130,27 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
   status <- system2(ktv_rscript(), shQuote(script))
   if (!identical(status, 0L)) ktv_say("(the installer reported an error; checking again below)")
   invisible(status)
+}
+
+#' The jsDelivr address of a raw.githubusercontent.com file ("" for other addresses)
+#'
+#' A third place to download from when GitHub limits a campus that shares one IP address.
+#' @noRd
+ktv_jsdelivr <- function(u) {
+  m <- regmatches(u, regexec("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$", u))[[1]]
+  if (length(m) != 5) return("")
+  sprintf("https://cdn.jsdelivr.net/gh/%s/%s@%s/%s", m[2], m[3], m[4], m[5])
+}
+
+#' R code that removes stale install locks in the library
+#'
+#' A window closed in the middle of an install leaves `00LOCK-<pkg>` folders, and every later install
+#' of that package then fails ("failed to lock directory"). Only folders older than 10 minutes, so
+#' an install running right now in another window is left alone.
+#' @noRd
+ktv_unlock_line <- function(lib = "lib") {
+  paste0(
+    "for (lk in Sys.glob(file.path(", lib, ", '00LOCK*'))) ",
+    "if (difftime(Sys.time(), file.mtime(lk), units = 'mins') > 10) unlink(lk, recursive = TRUE)"
+  )
 }

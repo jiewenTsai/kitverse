@@ -343,8 +343,14 @@
   # 暫存資料夾的路徑有中文等非 ASCII 字元時（中文使用者名稱），不經過命令列傳給 R，改由 R 直接下載
   if ($installR -match '^https?://' -and $env:TEMP -notmatch '[^\x00-\x7F]') {
     $localInstall = Join-Path $env:TEMP ('kitverse-install-' + [guid]::NewGuid().ToString('N') + '.R')
+    $cdnR = $installR -replace '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/', 'https://cdn.jsdelivr.net/gh/$1/$2@$3/'
     try {
-      Invoke-WebRequest $installR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+      try {
+        Invoke-WebRequest $installR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+      } catch {
+        # GitHub 限制同一個校園 IP 的流量時，改從 jsDelivr 下載同一個檔案
+        Invoke-WebRequest $cdnR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+      }
       $src = $localInstall
     } catch {
       Say "  用 PowerShell 下載 install.R 失敗（$($_.Exception.Message)），改由 R 直接下載。" 'Yellow'

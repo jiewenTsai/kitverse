@@ -1,3 +1,9 @@
+# kitverse 1.0.14
+
+* Windows desktop shortcuts are made with `powershell -EncodedCommand`, which a lab execution policy does not block; when PowerShell cannot make `.lnk` files at all (Constrained Language Mode), `.cmd` launchers are put on the desktop instead (also found when the desktop is redirected to H: or OneDrive).
+* A shortcut whose app cannot start now shows the error and waits for Enter instead of closing at once.
+* Downloads fall back to jsDelivr when raw.githubusercontent.com is limited or blocked (`install.bat`, `install.ps1`, `install.R`, `kitverse_release()` and the release install), and stale `00LOCK` folders older than 10 minutes are removed before installing.
+
 # kitverse 1.0.13
 
 * Windows computer labs: `install.ps1` stops early with a clear message when a system policy (AppLocker) blocks R, downloads `install.R` with PowerShell and hands the Windows proxy to R, and no longer prints "完成" when packages, the computer check or the desktop shortcuts failed (`install.R` now exits 2 or 3; `install.sh` reads the same codes).

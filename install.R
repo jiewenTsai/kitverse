@@ -72,11 +72,23 @@ local({
   # The KIT release on GitHub: the KIT packages come from it first
   bundle <- Sys.getenv("KITVERSE_BUNDLE",
                        "https://raw.githubusercontent.com/jiewenTsai/kitverse/main/bundle/kit-bundle.dcf")
-  rel <- tryCatch({
-    con <- if (grepl("^https?://", bundle)) url(bundle) else file(bundle)
+  # raw.githubusercontent.com first, then jsDelivr's copy (GitHub limits a campus on one IP address)
+  cdn_of <- function(u) {
+    m <- regmatches(u, regexec("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$", u))[[1]]
+    if (length(m) != 5) "" else sprintf("https://cdn.jsdelivr.net/gh/%s/%s@%s/%s", m[2], m[3], m[4], m[5])
+  }
+  read_bundle <- function(u) tryCatch({
+    con <- if (grepl("^https?://", u)) url(u) else file(u)
     on.exit(close(con), add = TRUE)
     read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
   }, error = function(e) NULL, warning = function(w) NULL)
+  rel <- read_bundle(bundle)
+  if (is.null(rel) && nzchar(cdn_of(bundle))) rel <- read_bundle(cdn_of(bundle))
+  # A window closed in the middle of an earlier install leaves 00LOCK folders that make every
+  # later install of that package fail; remove the ones older than 10 minutes
+  for (lk in Sys.glob(file.path(lib, "00LOCK*"))) {
+    if (difftime(Sys.time(), file.mtime(lk), units = "mins") > 10) unlink(lk, recursive = TRUE)
+  }
   rel_kv <- if (!is.null(rel) && "kitverse" %in% rel[, "Package"]) {
     rel[rel[, "Package"] == "kitverse", "Version"]
   } else NA_character_
@@ -120,7 +132,7 @@ local({
     files <- character(0)
     for (i in seq_len(nrow(rel))) {
       dest <- file.path(tempdir(), basename(rel[i, "URL"]))
-      if (fetch(c(rel[i, "URL"], rel[i, "Mirror"]), dest)) {
+      if (fetch(c(rel[i, "URL"], rel[i, "Mirror"], cdn_of(rel[i, "URL"])), dest)) {
         files <- c(files, dest)
       } else {
         # "could not download <pkg> <version>" in Chinese

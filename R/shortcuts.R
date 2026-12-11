@@ -52,20 +52,17 @@ kitverse_shortcuts <- function(dir = NULL) {
     for (f in made) ktv_say("\u2714 ", f)
     return(invisible(made))
   }
-  script <- tempfile(fileext = ".ps1")
-  on.exit(unlink(script), add = TRUE)
-  ktv_write_utf8_bom(ktv_shortcut_ps(ktv_shortcut_apps(), rscript = ktv_rscript(), dir = dir), script)
-  out <- tryCatch(
-    suppressWarnings(system2("powershell.exe",
-                             c("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", shQuote(script)),
-                             stdout = TRUE, stderr = TRUE)),
-    error = function(e) structure(conditionMessage(e), status = 1L)
-  )
+  out <- ktv_run_ps(ktv_shortcut_ps(ktv_shortcut_apps(), rscript = ktv_rscript(), dir = dir))
   made <- out[file.exists(out)]
   if (!is.null(attr(out, "status")) || length(made) == 0) {
     # 原文：✖ Could not make the desktop shortcuts: 
     ktv_say("\u2716 Could not make the desktop shortcuts: ", paste(out, collapse = " "))
-    return(invisible(character(0)))
+    # Lab computers can block PowerShell scripts or COM (Constrained Language Mode): put plain
+    # .cmd launchers on the desktop instead, written by R itself
+    made <- ktv_shortcuts_cmd(ktv_shortcut_apps(), rscript = ktv_rscript(), dir = dir)
+    if (length(made) == 0) return(invisible(character(0)))
+    # 原文：沒有建出 .lnk 捷徑，改在桌面放了 .cmd 啟動檔（雙擊一樣可以開）
+    ktv_say("\u6c92\u6709\u5efa\u51fa .lnk \u6377\u5f91\uff0c\u6539\u5728\u684c\u9762\u653e\u4e86 .cmd \u555f\u52d5\u6a94\uff08\u96d9\u64ca\u4e00\u6a23\u53ef\u4ee5\u958b\uff09")
   }
   # 原文：✔ 
   for (f in made) ktv_say("\u2714 ", f)
@@ -201,7 +198,7 @@ ktv_remove_shortcuts_ps <- function(apps = ktv_shortcut_apps(windows = TRUE), di
   }
   c(
     "$ErrorActionPreference = 'Stop'",
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}",
     sprintf("$dir = %s", folder),
     "if (Test-Path $dir) {",
     unlist(lapply(apps, one)),
@@ -213,18 +210,15 @@ ktv_remove_shortcuts_ps <- function(apps = ktv_shortcut_apps(windows = TRUE), di
 #' @noRd
 ktv_remove_shortcuts <- function(dir = NULL) {
   if (.Platform$OS.type == "windows") {
-    script <- tempfile(fileext = ".ps1")
-    on.exit(unlink(script), add = TRUE)
-    ktv_write_utf8_bom(ktv_remove_shortcuts_ps(ktv_shortcut_apps(windows = TRUE), dir = dir), script)
-    out <- tryCatch(
-      suppressWarnings(system2(
-        "powershell.exe",
-        c("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", shQuote(script)),
-        stdout = TRUE, stderr = TRUE
-      )),
-      error = function(e) character(0)
-    )
-    return(invisible(out[nzchar(trimws(out))]))
+    out <- ktv_run_ps(ktv_remove_shortcuts_ps(ktv_shortcut_apps(windows = TRUE), dir = dir))
+    out <- out[nzchar(trimws(out)) & !grepl("^\\s*(At line|\\+|Exception)", out)]
+    # The .cmd launchers made when .lnk files could not be
+    d <- if (is.null(dir)) ktv_windows_desktop() else dir
+    for (a in ktv_shortcut_apps(windows = TRUE)) {
+      p <- file.path(d, paste0(a$name, ".cmd"))
+      if (file.exists(p) && unlink(p) == 0L) out <- c(out, p)
+    }
+    return(invisible(out))
   }
   sys <- Sys.info()[["sysname"]]
   removed <- character(0)
@@ -480,7 +474,7 @@ ktv_shortcut_ps <- function(apps, rscript, dir = NULL) {
       "$tmp = Join-Path $dir 'kitverse-shortcut.lnk'",
       "$l = $sh.CreateShortcut($tmp)",
       sprintf("$l.TargetPath = %s", q(rscript)),
-      sprintf("$l.Arguments = %s", q(sprintf('-e "%s"', a$expr))),
+      sprintf("$l.Arguments = %s", q(sprintf('-e "%s"', ktv_guard_expr(a$expr)))),
       "$l.WorkingDirectory = $env:USERPROFILE",
       sprintf("if (Test-Path %s) { $l.IconLocation = %s }", q(win(icon)), q(paste0(win(icon), ",0"))),
       sprintf("$l.Description = %s", q(a$tip)),
@@ -492,7 +486,7 @@ ktv_shortcut_ps <- function(apps, rscript, dir = NULL) {
   }
   c("$ErrorActionPreference = 'Stop'",
     # The paths are printed for R to read: UTF-8, whatever the system code page
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}",
     sprintf("$dir = %s", folder),
     "if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }",
     "$sh = New-Object -ComObject WScript.Shell",
@@ -506,4 +500,92 @@ ktv_write_utf8_bom <- function(lines, file) {
   on.exit(close(con))
   writeBin(as.raw(c(0xef, 0xbb, 0xbf)), con)
   writeBin(charToRaw(enc2utf8(paste0(paste(lines, collapse = "\r\n"), "\r\n"))), con)
+}
+
+#' Wrap what a Windows shortcut runs so an error is shown and waits for Enter
+#'
+#' Without this the console window closes at once when the app cannot start (packages wiped by a
+#' lab reset, a half-finished update), and students see only a flash.
+#' @noRd
+ktv_guard_expr <- function(expr) {
+  # 原文：啟動失敗：請重新貼一次安裝指令，或把這個視窗截圖給助教。按 Enter 關閉。
+  hint <- "\\u555f\\u52d5\\u5931\\u6557\\uff1a\\u8acb\\u91cd\\u65b0\\u8cbc\\u4e00\\u6b21\\u5b89\\u88dd\\u6307\\u4ee4\\uff0c\\u6216\\u628a\\u9019\\u500b\\u8996\\u7a97\\u622a\\u5716\\u7d66\\u52a9\\u6559\\u3002\\u6309 Enter \\u95dc\\u9589\\u3002"
+  sprintf(paste0(
+    "tryCatch(%s, error = function(e) { message('\\u2716 ', conditionMessage(e)); ",
+    "message('%s'); invisible(readLines(file('stdin'), n = 1)) })"
+  ), expr, hint)
+}
+
+#' Run PowerShell code without a script file
+#'
+#' -EncodedCommand is not subject to the execution policy (a lab policy of AllSigned or Restricted
+#' overrides -ExecutionPolicy Bypass for -File) and needs no file in the temporary folder.
+#' @noRd
+ktv_run_ps <- function(lines) {
+  code <- paste(lines, collapse = "\r\n")
+  b64 <- ktv_base64(iconv(enc2utf8(code), "UTF-8", "UTF-16LE", toRaw = TRUE)[[1]])
+  tryCatch(
+    suppressWarnings(system2("powershell.exe",
+                             c("-NoProfile", "-NonInteractive", "-EncodedCommand", b64),
+                             stdout = TRUE, stderr = TRUE)),
+    error = function(e) structure(conditionMessage(e), status = 1L)
+  )
+}
+
+#' Base64 of raw bytes (base R has no encoder)
+#' @noRd
+ktv_base64 <- function(x) {
+  chars <- strsplit("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", "")[[1]]
+  n <- length(x)
+  if (n == 0) return("")
+  pad <- (3 - n %% 3) %% 3
+  v <- as.integer(c(x, as.raw(rep(0, pad))))
+  m <- matrix(v, nrow = 3)
+  idx <- rbind(m[1, ] %/% 4,
+               (m[1, ] %% 4) * 16 + m[2, ] %/% 16,
+               (m[2, ] %% 16) * 4 + m[3, ] %/% 64,
+               m[3, ] %% 64)
+  out <- chars[as.vector(idx) + 1]
+  if (pad > 0) out[(length(out) - pad + 1):length(out)] <- "="
+  paste(out, collapse = "")
+}
+
+#' The Windows desktop folder, also when a lab redirects it (H:, a network share, OneDrive)
+#' @noRd
+ktv_windows_desktop <- function() {
+  reg <- tryCatch(
+    utils::readRegistry("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", hive = "HCU"),
+    error = function(e) NULL
+  )
+  d <- if (is.list(reg) && !is.null(reg$Desktop)) as.character(reg$Desktop) else ""
+  for (v in regmatches(d, gregexpr("%[^%]+%", d))[[1]]) {
+    d <- sub(v, Sys.getenv(gsub("%", "", v, fixed = TRUE)), d, fixed = TRUE)
+  }
+  if (!nzchar(d) || !dir.exists(d)) d <- file.path(Sys.getenv("USERPROFILE", path.expand("~")), "Desktop")
+  normalizePath(d, winslash = "/", mustWork = FALSE)
+}
+
+#' Plain .cmd launchers, for when PowerShell cannot make .lnk shortcuts
+#' @noRd
+ktv_shortcuts_cmd <- function(apps, rscript, dir = NULL) {
+  d <- if (is.null(dir)) ktv_windows_desktop() else dir
+  if (!dir.exists(d)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  rs <- gsub("%", "%%", gsub("/", "\\", normalizePath(rscript, winslash = "/", mustWork = FALSE), fixed = TRUE), fixed = TRUE)
+  made <- character(0)
+  for (a in apps) {
+    p <- file.path(d, paste0(a$name, ".cmd"))
+    ok <- tryCatch({
+      con <- file(p, "wb")
+      writeBin(charToRaw(enc2utf8(paste0(paste(c(
+        "@echo off",
+        "chcp 65001 >nul",
+        sprintf('"%s" -e "%s"', rs, ktv_guard_expr(a$expr)),
+        "if errorlevel 1 pause"
+      ), collapse = "\r\n"), "\r\n"))), con)
+      close(con)
+      TRUE
+    }, error = function(e) FALSE)
+    if (ok && file.exists(p)) made <- c(made, normalizePath(p, winslash = "/", mustWork = FALSE))
+  }
+  made
 }

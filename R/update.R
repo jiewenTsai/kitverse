@@ -175,6 +175,7 @@ ktv_install <- function(pkgs, lib, repos, quiet = FALSE) {
     sprintf("options(repos = %s)", ktv_deparse(repos)),
     ktv_net_setup_line(),
     sprintf(".libPaths(c(%s, .libPaths()))", ktv_deparse(lib)),
+    ktv_unlock_line(ktv_deparse(lib)),
     sprintf("install.packages(%s, lib = %s, quiet = %s)",
             ktv_deparse(pkgs), ktv_deparse(lib), if (quiet) "TRUE" else "FALSE")
   ), script)
