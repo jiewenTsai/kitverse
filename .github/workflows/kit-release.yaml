@@ -61,14 +61,26 @@ jobs:
 
       - name: Refresh jsDelivr's copies (it keeps files from @main for up to 12 hours)
         if: steps.release.outputs.released == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
-          # Right after the push jsDelivr can still fetch the old file: wait, and purge twice
-          sleep 30
-          for f in bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh; do
-            curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" >/dev/null || true
+          # For several minutes after the push, jsDelivr still resolves @main to the previous commit:
+          # a purge then makes it fetch the old file again and keep it for 12 more hours (2026-12-12:
+          # purges at 30 s and 90 s left kit-2026.12.11.6 in place through two releases). Purge once
+          # a minute until jsDelivr serves the new list, for up to 15 minutes.
+          files="bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh"
+          ok=""
+          for attempt in $(seq 1 15); do
+            sleep 60
+            for f in $files; do
+              curl -sS --max-time 60 "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" -o /dev/null || true
+            done
+            sleep 15
+            served=$(curl -fsS --max-time 60 "https://cdn.jsdelivr.net/gh/jiewenTsai/kitverse@main/bundle/kit-bundle.dcf" | grep -m1 '^Tag:' || true)
+            echo "attempt $attempt: jsDelivr serves '$served'"
+            if [ "$served" = "Tag: $TAG" ]; then ok=1; break; fi
           done
-          sleep 60
-          for f in bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh; do
-            curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" >/dev/null || true
-          done
-          curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@kit-release/" >/dev/null || true
+          curl -sS --max-time 60 "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@kit-release/" -o /dev/null || true
+          if [ -z "$ok" ]; then
+            echo "::warning::jsDelivr still serves an old kit-bundle.dcf after 15 minutes; purge https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/bundle/kit-bundle.dcf by hand later"
+          fi
