@@ -152,6 +152,10 @@ local({
   } else if (newer(latest, have)) {
     # Only when the repository has a newer kitverse (a newer one installed from GitHub stays)
     install.packages("kitverse", lib = lib, repos = repos)
+  } else if (is.na(have)) {
+    # Nothing installed and no repository or release could be read: say so, not "NA installed"
+    # "Cannot reach the package repositories (network, proxy or GitHub blocked)" in Chinese
+    message("   \u2716 \u9023\u4e0d\u5230\u5957\u4ef6\u5eab\uff08\u7db2\u8def\u3001proxy \u6216 GitHub \u88ab\u64cb\uff09")
   } else {
     # "kitverse <have> is already installed (the repository has <latest>)" in Chinese
     message("   kitverse ", have, " \u5df2\u7d93\u88dd\u597d\u4e86\uff08\u5957\u4ef6\u5eab\u88e1\u662f ", latest, "\uff09")

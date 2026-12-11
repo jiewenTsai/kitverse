@@ -279,6 +279,10 @@
     }
   }
   if (-not $rscript) { $rscript = Find-Rscript }
+  if ($env:KITVERSE_RSCRIPT -and $rscript -eq $env:KITVERSE_RSCRIPT -and -not (Test-RNewEnough $rscript $minimum)) {
+    Say "  KITVERSE_RSCRIPT 指的 R（$(Get-RVersion $rscript)）太舊，KIT 需要 $minimum 以上；改找或安裝新的 R。" 'Yellow'
+    $rscript = Find-Rscript
+  }
   if ($rscript -and -not $env:KITVERSE_INSTALL_R -and (Test-RNewEnough $rscript $minimum)) {
     Say "✔ 已經有 R $(Get-RVersion $rscript)：$rscript" 'Green'
     $count = (Find-AllRscript).Count

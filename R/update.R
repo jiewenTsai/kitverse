@@ -217,7 +217,26 @@ ktv_r_supported <- function(rv, oldrel) {
 #' @noRd
 ktv_rscript <- function() {
   exe <- if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
-  file.path(R.home("bin"), exe)
+  ktv_stable_rscript(file.path(R.home("bin"), exe))
+}
+
+#' A path to this R's Rscript that survives an R upgrade
+#'
+#' Homebrew's R lives in .../Cellar/r/<version>/; a shortcut there breaks at the next
+#' `brew upgrade`. /opt/homebrew/bin/Rscript (and CRAN's R.framework/Resources) follow upgrades.
+#' Used only when it is this same R.
+#' @noRd
+ktv_stable_rscript <- function(rscript) {
+  if (.Platform$OS.type == "windows") return(rscript)
+  home <- normalizePath(R.home(), mustWork = FALSE)
+  for (cand in c("/Library/Frameworks/R.framework/Resources/bin/Rscript",
+                 "/opt/homebrew/bin/Rscript", "/usr/local/bin/Rscript")) {
+    if (!file.exists(cand)) next
+    real <- normalizePath(cand, mustWork = FALSE)
+    if (startsWith(real, paste0(home, "/"))) return(cand)
+    if (grepl("/Cellar/r/", real) && startsWith(home, sub("/bin/Rscript$", "", real))) return(cand)
+  }
+  rscript
 }
 
 #' Whether the repositories have a newer version of a package than the one installed (or it is

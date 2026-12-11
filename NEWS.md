@@ -1,3 +1,10 @@
+# kitverse 1.0.15
+
+* Shortcuts and launchers on macOS use an Rscript path that survives an R upgrade (Homebrew `/opt/homebrew/bin/Rscript`, CRAN `R.framework/Resources`).
+* `kitverse_uninstall()` removes KIT packages from every library that has them and lists the ones it could not remove (a library without write permission).
+* The updater registers kitmcp once (it was registered twice).
+* `install.R` says the repositories cannot be reached instead of "kitverse NA"; `install.ps1` warns when `KITVERSE_RSCRIPT` points to an R that is too old; `install.bat` strips a byte-order mark before running the installer.
+
 # kitverse 1.0.14
 
 * Windows desktop shortcuts are made with `powershell -EncodedCommand`, which a lab execution policy does not block; when PowerShell cannot make `.lnk` files at all (Constrained Language Mode), `.cmd` launchers are put on the desktop instead (also found when the desktop is redirected to H: or OneDrive).

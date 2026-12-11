@@ -163,7 +163,6 @@ ktv_shortcut_update <- function() {
   status <- system2(rscript, c("-e", shQuote(paste(
     "res <- kitverse::kitverse_update(all = TRUE);",
     "if ('kitverse_shortcuts' %in% getNamespaceExports('kitverse')) kitverse::kitverse_shortcuts();",
-    "tryCatch({ if (requireNamespace('kitmcp', quietly = TRUE) && 'kit_mcp_register' %in% getNamespaceExports('kitmcp')) { reg <- kitmcp::kit_mcp_register('auto'); if (length(reg$registered) > 0) message('AI MCP (kitmcp) connected: ', paste(reg$registered, collapse = ', ')) } }, error = function(e) NULL);",
     "if (identical(attr(res, 'complete'), FALSE)) quit(status = 1)"))))
   say("")
   if (identical(status, 0L)) {
@@ -309,7 +308,11 @@ kitverse_uninstall <- function(confirm = interactive(),
   say("== 2/3 \u79fb\u9664 kitverse \u7cfb\u5217 R \u5957\u4ef6")
   cur_libs <- normalizePath(.libPaths(), winslash = "/", mustWork = FALSE)
   rm_expr <- sprintf(
-    ".libPaths(unique(c(%s, .libPaths()))); pkgs <- %s; inst <- pkgs[pkgs %%in%% rownames(utils::installed.packages())]; if (length(inst) > 0L) { utils::remove.packages(inst); cat(paste(inst, collapse = ',')) }",
+    paste0(".libPaths(unique(c(%s, .libPaths()))); pkgs <- %s; done <- character(0); left <- character(0); ",
+           "for (p in pkgs) for (lb in .libPaths()) if (dir.exists(file.path(lb, p))) { ",
+           "if (file.access(lb, 2L) == 0L) { try(utils::remove.packages(p, lib = lb), silent = TRUE) }; ",
+           "if (dir.exists(file.path(lb, p))) left <- c(left, paste0(p, ' (', lb, ')')) else done <- c(done, p) }; ",
+           "cat(paste(unique(done), collapse = ',')); if (length(left)) cat('\\nNOT REMOVED: ', paste(left, collapse = '; '))"),
     paste(deparse(cur_libs, width.cutoff = 500L), collapse = ""),
     paste(deparse(pkgs, width.cutoff = 500L), collapse = "")
   )
@@ -317,6 +320,12 @@ kitverse_uninstall <- function(confirm = interactive(),
     suppressWarnings(system2(rscript, c("--vanilla", "--slave", "-e", shQuote(rm_expr)), stdout = TRUE, stderr = TRUE)),
     error = function(e) character(0)
   )
+  rm_left <- sub("^NOT REMOVED: *", "", grep("^NOT REMOVED", rm_out, value = TRUE))
+  rm_out <- rm_out[!grepl("^NOT REMOVED", rm_out)]
+  if (length(rm_left) > 0L) {
+    # 原文：✖ 這些套件在沒有寫入權限的套件庫裡，沒有移除（可請電腦管理者移除）：
+    say("   \u2716 \u9019\u4e9b\u5957\u4ef6\u5728\u6c92\u6709\u5beb\u5165\u6b0a\u9650\u7684\u5957\u4ef6\u5eab\u88e1\uff0c\u6c92\u6709\u79fb\u9664\uff08\u53ef\u8acb\u96fb\u8166\u7ba1\u7406\u8005\u79fb\u9664\uff09\uff1a", paste(rm_left, collapse = "; "))
+  }
   if (length(rm_out) > 0L && nzchar(trimws(paste(rm_out, collapse = "")))) {
     say("   \u2714 \u5df2\u79fb\u9664\u5957\u4ef6\uff1a", paste(rm_out, collapse = " "))
   } else {
