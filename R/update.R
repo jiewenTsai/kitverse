@@ -104,12 +104,47 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
     }, error = function(e) NULL)
   }
   # AI tools keep the kitmcp servers they started: those still run the code from before the update
-  # until the tool is quit completely (servers started since then already run the new code)
+  # until the tool is quit completely (servers started since then already run the new code). They
+  # are stopped here; Claude starts a new one, with the new code, the next time it needs kitmcp
   if ("kitmcp" %in% done) {
     age <- as.numeric(difftime(Sys.time(), started, units = "secs"))
-    tryCatch(ktv_say_old_mcp(ktv_mcp_servers(older_than = age)), error = function(e) NULL)
+    tryCatch(ktv_restart_old_mcp(ktv_mcp_servers(older_than = age)), error = function(e) NULL)
   }
   invisible(structure(done, complete = nrow(out) == 0))
+}
+
+#' Stop the kitmcp servers that still run the old code, and say what happened
+#'
+#' `options(kitverse.stop_old_mcp = FALSE)` only lists them. A server that is still there a moment
+#' later (another user's, or one the system would not stop) is listed with how to stop it.
+#' @return The process ids stopped (invisibly).
+#' @noRd
+ktv_restart_old_mcp <- function(pids, wait = 1) {
+  if (length(pids) == 0) return(invisible(integer(0)))
+  if (!isTRUE(getOption("kitverse.stop_old_mcp", TRUE))) {
+    ktv_say_old_mcp(pids)
+    return(invisible(integer(0)))
+  }
+  ktv_pskill(pids)
+  if (wait > 0) Sys.sleep(wait)
+  left <- intersect(pids, ktv_mcp_servers())
+  gone <- setdiff(pids, left)
+  if (length(gone) > 0) {
+    ids <- paste(gone, collapse = ", ")
+    # 原文：已關掉 N 個還在用更新前版本的 kitmcp 伺服器（PID：…）。AI 工具下次用到 kitmcp 時會自動開新的；如果顯示 kitmcp 斷線，請完全結束 AI 工具再重新開啟。
+    ktv_say("\u2714 \u5df2\u95dc\u6389 ", length(gone), " \u500b\u9084\u5728\u7528\u66f4\u65b0\u524d\u7248\u672c\u7684 kitmcp \u4f3a\u670d\u5668\uff08PID\uff1a", ids, "\uff09\u3002",
+            "AI \u5de5\u5177\u4e0b\u6b21\u7528\u5230 kitmcp \u6642\u6703\u81ea\u52d5\u958b\u65b0\u7684\uff1b\u5982\u679c\u986f\u793a kitmcp \u65b7\u7dda\uff0c\u8acb\u5b8c\u5168\u7d50\u675f AI \u5de5\u5177\u518d\u91cd\u65b0\u958b\u555f\u3002")
+    ktv_say("  (Stopped ", length(gone), " kitmcp server", if (length(gone) > 1) "s", " running the code from before the update: ",
+            "the AI tools start new ones when they next need kitmcp.)")
+  }
+  ktv_say_old_mcp(left)
+  invisible(gone)
+}
+
+#' Stop processes (a seam for the tests)
+#' @noRd
+ktv_pskill <- function(pids) {
+  tryCatch(suppressWarnings(tools::pskill(pids)), error = function(e) rep(FALSE, length(pids)))
 }
 
 #' Process ids of the kitmcp servers running on this computer (not this R)

@@ -220,7 +220,7 @@ test_that("on Windows the servers come from PowerShell", {
   expect_equal(ktv_mcp_servers(older_than = 120, sysname = "Windows"), c(18548L, 22724L))
 })
 
-test_that("kitverse_update() warns about kitmcp servers only when it installed kitmcp", {
+test_that("kitverse_update() stops old kitmcp servers only when it installed kitmcp", {
   seen <- NULL
   run <- function(pkgs) {
     testthat::local_mocked_bindings(
@@ -230,16 +230,61 @@ test_that("kitverse_update() warns about kitmcp servers only when it installed k
       ktv_foreign_built = function(...) character(0),
       ktv_from_release = function(release, repos, pkgs) pkgs,
       ktv_bundle_install = function(pkgs, ...) seen <<- pkgs,
-      ktv_mcp_servers = function(older_than = 0, ...) { seen <<- c(seen, "listed"); 4242L }
+      # Listed once before stopping; gone when listed again
+      ktv_mcp_servers = function(older_than = 0, ...) {
+        seen <<- c(seen, "listed")
+        if (sum(seen == "listed") == 1) 4242L else integer(0)
+      },
+      ktv_pskill = function(pids) { seen <<- c(seen, paste("stop", pids)); TRUE }
     )
     # TESTTHAT stays "true": kitverse_update() must not register kitmcp in the real AI tools here
     expect_identical(Sys.getenv("TESTTHAT"), "true")
     testthat::capture_messages(kitverse_update())
   }
   msgs <- run("kitmcp")
-  expect_true("listed" %in% seen)
-  expect_true(any(grepl("tools::pskill(c(4242))", msgs, fixed = TRUE)))
+  expect_true("stop 4242" %in% seen)
+  expect_true(any(grepl("Stopped 1 kitmcp server running the code from before the update", msgs, fixed = TRUE)))
+  expect_false(any(grepl("tools::pskill", msgs, fixed = TRUE)))
   seen <- NULL
   msgs <- run("kits")
   expect_false("listed" %in% seen)
+})
+
+test_that("old servers are stopped; one that stays is listed with how to stop it", {
+  killed <- NULL
+  testthat::local_mocked_bindings(
+    ktv_pskill = function(pids) { killed <<- pids; TRUE },
+    ktv_mcp_servers = function(...) c(18548L, 99L)   # 18548 would not stop; 99 is a new server
+  )
+  msgs <- testthat::capture_messages(gone <- ktv_restart_old_mcp(c(22724L, 18548L), wait = 0))
+  expect_equal(killed, c(22724L, 18548L))
+  expect_equal(gone, 22724L)
+  expect_true(any(grepl("Stopped 1 kitmcp server ", msgs, fixed = TRUE)))
+  expect_true(any(grepl("tools::pskill(c(18548))", msgs, fixed = TRUE)))
+  expect_false(any(grepl("99", msgs, fixed = TRUE)))
+  expect_equal(ktv_restart_old_mcp(integer(0)), integer(0))
+})
+
+test_that("options(kitverse.stop_old_mcp = FALSE) only lists the old servers", {
+  withr::local_options(kitverse.stop_old_mcp = FALSE)
+  testthat::local_mocked_bindings(ktv_pskill = function(pids) stop("must not stop anything"))
+  msgs <- testthat::capture_messages(gone <- ktv_restart_old_mcp(c(22724L), wait = 0))
+  expect_equal(gone, integer(0))
+  expect_true(any(grepl("tools::pskill(c(22724))", msgs, fixed = TRUE)))
+})
+
+test_that("a real process with kit_mcp_serve in its command line is found and stopped", {
+  skip_on_cran()
+  skip_if_not_installed("processx")
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  # Not a kitmcp server: an R that only has the name in its command line and waits
+  px <- processx::process$new(rscript, c("-e", "kit_mcp_serve <- 1; Sys.sleep(120)"))
+  on.exit(px$kill(), add = TRUE)
+  Sys.sleep(3)
+  expect_true(px$get_pid() %in% ktv_mcp_servers(older_than = 1))
+  msgs <- testthat::capture_messages(gone <- ktv_restart_old_mcp(px$get_pid()))
+  expect_equal(gone, px$get_pid())
+  px$wait(5000)
+  expect_false(px$is_alive())
+  expect_false(px$get_pid() %in% ktv_mcp_servers())
 })

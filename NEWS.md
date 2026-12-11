@@ -1,3 +1,9 @@
+# kitverse 1.0.19
+
+* After an update that installs kitmcp, `kitverse_update()` stops the kitmcp servers that AI tools started before the update (they kept running the old code); the tools start new ones when they next need kitmcp. A server that cannot be stopped is still listed with the command to stop it. `options(kitverse.stop_old_mcp = FALSE)` only lists them.
+* The release workflow purges jsDelivr until it serves the new list, and leaves a warning in the run when it still does not after 15 minutes.
+* kitverse, kitsUI and kitmcp name the same kits ref in `Remotes` (`jiewenTsai/kits@v1.0.5`), so the R CMD check workflow resolves its dependencies again.
+
 # kitverse 1.0.18
 
 * After an update that installs kitmcp, `kitverse_update()` lists the kitmcp servers that AI tools are still running from before the update (they keep the old code until the tool is quit completely), with the command to stop them.
