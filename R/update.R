@@ -33,6 +33,7 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
   # This R keeps running kitverse while kitverse itself may be updated: load every function now,
   # so a new kitverse on disk cannot break the rest of the update (lazy-load database replaced)
   ktv_load_all()
+  started <- Sys.time()
   lib <- ktv_user_library()
   repos <- kitverse_repos()
   release <- kitverse_release()
@@ -102,7 +103,79 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
       }
     }, error = function(e) NULL)
   }
+  # AI tools keep the kitmcp servers they started: those still run the code from before the update
+  # until the tool is quit completely (servers started since then already run the new code)
+  if ("kitmcp" %in% done) {
+    age <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+    tryCatch(ktv_say_old_mcp(ktv_mcp_servers(older_than = age)), error = function(e) NULL)
+  }
   invisible(structure(done, complete = nrow(out) == 0))
+}
+
+#' Process ids of the kitmcp servers running on this computer (not this R)
+#'
+#' Only servers that have run for at least `older_than` seconds: those started before the update
+#' still run the old code, those started since run the new one. integer(0) when there are none or
+#' they cannot be listed (a lab policy blocking PowerShell).
+#' @noRd
+ktv_mcp_servers <- function(older_than = 0, sysname = Sys.info()[["sysname"]]) {
+  out <- if (identical(sysname, "Windows")) {
+    ktv_run_ps(c(
+      "Get-CimInstance Win32_Process -Filter \"Name='Rscript.exe'\" |",
+      "  Where-Object { $_.CommandLine -like '*kit_mcp_serve*' } |",
+      "  ForEach-Object { '{0} {1}' -f $_.ProcessId, [int]((Get-Date) - $_.CreationDate).TotalSeconds }"
+    ))
+  } else {
+    lines <- ktv_ps_lines()
+    lines <- trimws(lines[grepl("kit_mcp_serve", lines, fixed = TRUE)])
+    # "pid etime args": etime is [[dd-]hh:]mm:ss
+    parts <- strsplit(lines, "\\s+")
+    vapply(parts, function(p) paste(p[1], ktv_etime_seconds(p[2])), character(1))
+  }
+  ktv_parse_servers(out, older_than = older_than)
+}
+
+#' Every process as "pid etime args" (Unix); character(0) when ps cannot run
+#' @noRd
+ktv_ps_lines <- function() {
+  tryCatch(suppressWarnings(system2("ps", c("-axo", "pid=,etime=,args="), stdout = TRUE, stderr = FALSE)),
+           error = function(e) character(0))
+}
+
+#' Seconds in a ps elapsed time ([[dd-]hh:]mm:ss); NA when it is not one
+#' @noRd
+ktv_etime_seconds <- function(x) {
+  if (is.na(x) || !grepl("^([0-9]+-)?([0-9]+:){1,2}[0-9]+$", x)) return(NA_real_)
+  days <- if (grepl("-", x, fixed = TRUE)) as.numeric(sub("-.*$", "", x)) else 0
+  hms <- rev(as.numeric(strsplit(sub("^[0-9]+-", "", x), ":", fixed = TRUE)[[1]]))
+  days * 86400 + sum(hms * c(1, 60, 3600)[seq_along(hms)])
+}
+
+#' The servers in command output (lines "pid seconds"): process ids old enough, without this R
+#' @noRd
+ktv_parse_servers <- function(lines, older_than = 0, self = Sys.getpid()) {
+  lines <- trimws(as.character(lines))
+  lines <- lines[grepl("^[0-9]+ [0-9]+$", lines)]
+  if (length(lines) == 0) return(integer(0))
+  pid <- as.integer(sub(" .*$", "", lines))
+  age <- as.numeric(sub("^[0-9]+ ", "", lines))
+  keep <- !is.na(pid) & !is.na(age) & age >= older_than & pid != self
+  sort(unique(pid[keep]))
+}
+
+#' Tell the user which kitmcp servers still run the old code, and how to restart them
+#' @noRd
+ktv_say_old_mcp <- function(pids) {
+  if (length(pids) == 0) return(invisible(FALSE))
+  ids <- paste(pids, collapse = ", ")
+  # 原文：還有 N 個 kitmcp 伺服器在用更新前的版本執行（PID：…）。請完全結束 Claude、Gemini、Cursor 等 AI 工具再重新開啟（Claude 要從系統匣按 Quit）；關不掉的話，在 R 執行：
+  ktv_say("\u26a0 \u9084\u6709 ", length(pids), " \u500b kitmcp \u4f3a\u670d\u5668\u5728\u7528\u66f4\u65b0\u524d\u7684\u7248\u672c\u57f7\u884c\uff08PID\uff1a", ids, "\uff09\u3002",
+          "\u8acb\u5b8c\u5168\u7d50\u675f Claude\u3001Gemini\u3001Cursor \u7b49 AI \u5de5\u5177\u518d\u91cd\u65b0\u958b\u555f\uff08Claude \u8981\u5f9e\u7cfb\u7d71\u5323\u6309 Quit\uff09\uff1b",
+          "\u95dc\u4e0d\u6389\u7684\u8a71\uff0c\u5728 R \u57f7\u884c\uff1a")
+  ktv_say("  tools::pskill(c(", ids, "))")
+  ktv_say("  (", length(pids), " kitmcp server", if (length(pids) > 1) "s", " still run the code from before the update: ",
+          "quit the AI tools completely and start them again.)")
+  invisible(TRUE)
 }
 
 #' What is still not right after an update: one row per package (pkg, have, want, why)

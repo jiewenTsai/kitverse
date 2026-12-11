@@ -1,3 +1,8 @@
+# kitverse 1.0.18
+
+* After an update that installs kitmcp, `kitverse_update()` lists the kitmcp servers that AI tools are still running from before the update (they keep the old code until the tool is quit completely), with the command to stop them.
+* Needs kitmcp 0.6.13 to get the same warning from the AI side: a kitmcp server that runs an older version than the one installed says so in every tool result, and its provenance footer shows the version it really runs (it used to read the new number from disk).
+
 # kitverse 1.0.17
 
 * Windows shortcuts: `.cmd` launchers are made only for apps without a `.lnk`, and removed once all `.lnk` shortcuts can be made (no more pairs of icons with the same name).

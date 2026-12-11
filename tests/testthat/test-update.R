@@ -175,3 +175,71 @@ test_that("the window an app runs in: black on Windows, Terminal elsewhere; no N
   msgs <- testthat::capture_messages(ktv_print_update(data.frame(pkg = character(), why = character())))
   expect_false(any(grepl("Next:", msgs, fixed = TRUE)))   # tests run non-interactively, like Rscript
 })
+
+test_that("only 'pid seconds' lines count, old enough and without this R", {
+  out <- c("  22724 900", "18548 900", "", "Get-CimInstance : Access denied", "123abc 5", "22724 900", "1636 20")
+  expect_equal(ktv_parse_servers(out, older_than = 0, self = 18548L), c(1636L, 22724L))
+  # A server started after the update began (20 s ago, update began 60 s ago) runs the new code
+  expect_equal(ktv_parse_servers(out, older_than = 60, self = 18548L), 22724L)
+  expect_equal(ktv_parse_servers(character(0)), integer(0))
+  expect_equal(ktv_parse_servers(structure("powershell.exe was blocked", status = 1L)), integer(0))
+})
+
+test_that("ps elapsed times become seconds", {
+  expect_equal(ktv_etime_seconds("05:07"), 307)
+  expect_equal(ktv_etime_seconds("02:05:07"), 7507)
+  expect_equal(ktv_etime_seconds("3-02:05:07"), 3 * 86400 + 7507)
+  expect_true(is.na(ktv_etime_seconds("ELAPSED")))
+  expect_true(is.na(ktv_etime_seconds(NA_character_)))
+})
+
+test_that("old kitmcp servers are listed with how to stop them", {
+  expect_false(suppressMessages(ktv_say_old_mcp(integer(0))))
+  msgs <- testthat::capture_messages(ktv_say_old_mcp(c(22724L, 18548L)))
+  expect_true(any(grepl("22724, 18548", msgs, fixed = TRUE)))
+  expect_true(any(grepl("tools::pskill(c(22724, 18548))", msgs, fixed = TRUE)))
+  expect_true(any(grepl("2 kitmcp servers still run the code from before the update", msgs, fixed = TRUE)))
+})
+
+test_that("on Unix the servers come from ps, with how long they have run", {
+  testthat::local_mocked_bindings(
+    ktv_ps_lines = function() c("  101  1-00:00:05 /usr/lib/R/bin/exec/R --no-echo --no-restore -e kitmcp::kit_mcp_serve()",
+                                "  104       00:10 /usr/lib/R/bin/exec/R --no-echo --no-restore -e kitmcp::kit_mcp_serve()",
+                                "  102     01:00:00 /usr/bin/zsh", "  103 05:00 R -e kitsUI::run_kitsui()")
+  )
+  expect_equal(ktv_mcp_servers(sysname = "Linux"), c(101L, 104L))
+  expect_equal(ktv_mcp_servers(older_than = 60, sysname = "Linux"), 101L)
+})
+
+test_that("on Windows the servers come from PowerShell", {
+  testthat::local_mocked_bindings(ktv_run_ps = function(lines) {
+    expect_true(any(grepl("kit_mcp_serve", lines, fixed = TRUE)))
+    expect_true(any(grepl("CreationDate", lines, fixed = TRUE)))
+    c("22724 3600", "18548 3600", "1636 10")
+  })
+  expect_equal(ktv_mcp_servers(older_than = 120, sysname = "Windows"), c(18548L, 22724L))
+})
+
+test_that("kitverse_update() warns about kitmcp servers only when it installed kitmcp", {
+  seen <- NULL
+  run <- function(pkgs) {
+    testthat::local_mocked_bindings(
+      kitverse_requirements = function(...) data.frame(pkg = "kits", min = NA, have = "1.0", ok = TRUE, why = ""),
+      kitverse_release = function(...) data.frame(pkg = pkgs, version = "9.9.9", tag = "kit-test"),
+      ktv_behind_release = function(...) if (is.null(seen)) pkgs else character(0),
+      ktv_foreign_built = function(...) character(0),
+      ktv_from_release = function(release, repos, pkgs) pkgs,
+      ktv_bundle_install = function(pkgs, ...) seen <<- pkgs,
+      ktv_mcp_servers = function(older_than = 0, ...) { seen <<- c(seen, "listed"); 4242L }
+    )
+    # TESTTHAT stays "true": kitverse_update() must not register kitmcp in the real AI tools here
+    expect_identical(Sys.getenv("TESTTHAT"), "true")
+    testthat::capture_messages(kitverse_update())
+  }
+  msgs <- run("kitmcp")
+  expect_true("listed" %in% seen)
+  expect_true(any(grepl("tools::pskill(c(4242))", msgs, fixed = TRUE)))
+  seen <- NULL
+  msgs <- run("kits")
+  expect_false("listed" %in% seen)
+})
