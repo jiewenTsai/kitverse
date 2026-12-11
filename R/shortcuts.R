@@ -54,13 +54,26 @@ kitverse_shortcuts <- function(dir = NULL) {
   }
   out <- ktv_run_ps(ktv_shortcut_ps(ktv_shortcut_apps(), rscript = ktv_rscript(), dir = dir))
   made <- out[file.exists(out)]
-  if (!is.null(attr(out, "status")) || length(made) == 0) {
+  apps <- ktv_shortcut_apps()
+  d <- if (is.null(dir)) ktv_windows_desktop() else dir
+  if (is.null(attr(out, "status")) && length(made) == length(apps)) {
+    # All .lnk made: remove .cmd launchers left by an earlier run (two icons with the same name)
+    for (a in apps) unlink(file.path(d, paste0(a$name, ".cmd")))
+  }
+  if (!is.null(attr(out, "status")) || length(made) < length(apps)) {
     # 原文：✖ Could not make the desktop shortcuts: 
     ktv_say("\u2716 Could not make the desktop shortcuts: ", paste(out, collapse = " "))
     # Lab computers can block PowerShell scripts or COM (Constrained Language Mode): put plain
     # .cmd launchers on the desktop instead, written by R itself
-    made <- ktv_shortcuts_cmd(ktv_shortcut_apps(), rscript = ktv_rscript(), dir = dir)
-    if (length(made) == 0) return(invisible(character(0)))
+    # Only for the apps without a .lnk, so no app gets two icons
+    have_lnk <- vapply(apps, function(a) file.exists(file.path(d, paste0(a$name, ".lnk"))), logical(1))
+    made_cmd <- ktv_shortcuts_cmd(apps[!have_lnk], rscript = ktv_rscript(), dir = dir)
+    made <- c(made, made_cmd)
+    if (length(made_cmd) == 0) {
+      if (length(made) == 0) return(invisible(character(0)))
+      for (f in made) ktv_say("\u2714 ", f)
+      return(invisible(made))
+    }
     # 原文：沒有建出 .lnk 捷徑，改在桌面放了 .cmd 啟動檔（雙擊一樣可以開）
     ktv_say("\u6c92\u6709\u5efa\u51fa .lnk \u6377\u5f91\uff0c\u6539\u5728\u684c\u9762\u653e\u4e86 .cmd \u555f\u52d5\u6a94\uff08\u96d9\u64ca\u4e00\u6a23\u53ef\u4ee5\u958b\uff09")
     # 原文：如果雙擊後顯示「已被群組原則封鎖」，請打開 R 輸入 kitsUI::run_kitsui() 或 kitJoin::run_kitjoin()

@@ -1,3 +1,10 @@
+# kitverse 1.0.17
+
+* Windows shortcuts: `.cmd` launchers are made only for apps without a `.lnk`, and removed once all `.lnk` shortcuts can be made (no more pairs of icons with the same name).
+* The release list is also read with Windows' own downloader when R's libcurl is blocked.
+* `install.ps1` downloads `install.R` to an English-only folder (C:\Users\Public) when TEMP has a Chinese user name, so the jsDelivr fallback still applies.
+* Offline with kitverse already installed, the installer says it cannot reach the repositories instead of "the repository has NA".
+
 # kitverse 1.0.16
 
 * Behind a campus proxy, the check that the apps start no longer sends 127.0.0.1 through the proxy (it reported good installs as failed); `install.ps1` sets `no_proxy` for local addresses.

@@ -38,11 +38,24 @@ kitverse_release <- function(url = ktv_bundle_url()) {
   # A small file: 30 seconds, not the 15 minutes the installer allows for packages
   old <- options(timeout = 30)
   on.exit(options(old), add = TRUE)
-  read_one <- function(u) tryCatch({
-    con <- if (grepl("^https?://", u)) url(u) else file(u)
-    on.exit(close(con), add = TRUE)
-    read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
-  }, error = function(e) NULL, warning = function(w) NULL)
+  read_one <- function(u) {
+    fields <- c("Package", "Version", "URL", "Mirror", "Needs", "Tag")
+    d <- tryCatch({
+      con <- if (grepl("^https?://", u)) url(u) else file(u)
+      on.exit(close(con), add = TRUE)
+      read.dcf(con, fields = fields)
+    }, error = function(e) NULL, warning = function(w) NULL)
+    # Some Windows networks block R's libcurl but not Windows' own downloader
+    if (is.null(d) && .Platform$OS.type == "windows" && grepl("^https?://", u)) {
+      tmp <- tempfile(fileext = ".dcf")
+      on.exit(unlink(tmp), add = TRUE)
+      d <- tryCatch({
+        suppressWarnings(utils::download.file(u, tmp, method = "wininet", quiet = TRUE))
+        read.dcf(tmp, fields = fields)
+      }, error = function(e) NULL, warning = function(w) NULL)
+    }
+    d
+  }
   d <- read_one(url)
   # raw.githubusercontent.com limited or blocked (a whole class on one campus IP): the release's
   # own copy (always the newest), then jsDelivr's (can be hours old)

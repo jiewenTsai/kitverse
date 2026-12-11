@@ -351,8 +351,12 @@
   $src = $installR
   $localInstall = $null
   # 暫存資料夾的路徑有中文等非 ASCII 字元時（中文使用者名稱），不經過命令列傳給 R，改由 R 直接下載
-  if ($installR -match '^https?://' -and $env:TEMP -notmatch '[^\x00-\x7F]') {
-    $localInstall = Join-Path $env:TEMP ('kitverse-install-' + [guid]::NewGuid().ToString('N') + '.R')
+  # 中文使用者名稱的 TEMP 不能用時，改用公用資料夾（C:\Users\Public）等只有英文的路徑
+  $dlDir = @($env:TEMP, $env:PUBLIC, 'C:\Users\Public', $env:ProgramData) |
+    Where-Object { $_ -and ($_ -notmatch '[^\x00-\x7F]') -and (Test-Path -LiteralPath $_) } |
+    Select-Object -First 1
+  if ($installR -match '^https?://' -and $dlDir) {
+    $localInstall = Join-Path $dlDir ('kitverse-install-' + [guid]::NewGuid().ToString('N') + '.R')
     $cdnR = $installR -replace '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/', 'https://cdn.jsdelivr.net/gh/$1/$2@$3/'
     try {
       try {

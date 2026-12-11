@@ -77,11 +77,24 @@ local({
     m <- regmatches(u, regexec("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$", u))[[1]]
     if (length(m) != 5) "" else sprintf("https://cdn.jsdelivr.net/gh/%s/%s@%s/%s", m[2], m[3], m[4], m[5])
   }
-  read_bundle <- function(u) tryCatch({
-    con <- if (grepl("^https?://", u)) url(u) else file(u)
-    on.exit(close(con), add = TRUE)
-    read.dcf(con, fields = c("Package", "Version", "URL", "Mirror", "Needs", "Tag"))
-  }, error = function(e) NULL, warning = function(w) NULL)
+  read_bundle <- function(u) {
+    fields <- c("Package", "Version", "URL", "Mirror", "Needs", "Tag")
+    d <- tryCatch({
+      con <- if (grepl("^https?://", u)) url(u) else file(u)
+      on.exit(close(con), add = TRUE)
+      read.dcf(con, fields = fields)
+    }, error = function(e) NULL, warning = function(w) NULL)
+    # Some Windows networks block R's libcurl but not Windows' own downloader
+    if (is.null(d) && .Platform$OS.type == "windows" && grepl("^https?://", u)) {
+      tmp <- tempfile(fileext = ".dcf")
+      d <- tryCatch({
+        suppressWarnings(utils::download.file(u, tmp, method = "wininet", quiet = TRUE))
+        read.dcf(tmp, fields = fields)
+      }, error = function(e) NULL, warning = function(w) NULL)
+      unlink(tmp)
+    }
+    d
+  }
   # A small file: do not wait the 15 minutes allowed for packages on a host that does not answer
   old_to <- options(timeout = 30)
   rel <- read_bundle(bundle)
@@ -175,6 +188,10 @@ local({
     # Nothing installed and no repository or release could be read: say so, not "NA installed"
     # "Cannot reach the package repositories (network, proxy or GitHub blocked)" in Chinese
     message("   \u2716 \u9023\u4e0d\u5230\u5957\u4ef6\u5eab\uff08\u7db2\u8def\u3001proxy \u6216 GitHub \u88ab\u64cb\uff09")
+  } else if (is.na(latest)) {
+    # Offline but kitverse is installed: not "the repository has NA"
+    # "Cannot reach the package repositories; keeping the installed kitverse <have>" in Chinese
+    message("   \u2716 \u9023\u4e0d\u5230\u5957\u4ef6\u5eab\uff08\u7db2\u8def\u3001proxy \u6216 GitHub \u88ab\u64cb\uff09\uff0c\u5148\u7528\u5df2\u7d93\u88dd\u597d\u7684 kitverse ", have)
   } else {
     # "kitverse <have> is already installed (the repository has <latest>)" in Chinese
     message("   kitverse ", have, " \u5df2\u7d93\u88dd\u597d\u4e86\uff08\u5957\u4ef6\u5eab\u88e1\u662f ", latest, "\uff09")
