@@ -62,6 +62,12 @@ jobs:
       - name: Refresh jsDelivr's copies (it keeps files from @main for up to 12 hours)
         if: steps.release.outputs.released == 'true'
         run: |
+          # Right after the push jsDelivr can still fetch the old file: wait, and purge twice
+          sleep 30
+          for f in bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh; do
+            curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" >/dev/null || true
+          done
+          sleep 60
           for f in bundle/kit-bundle.dcf install.R windows/install.ps1 windows/install.bat unix/install.sh; do
             curl -fsS "https://purge.jsdelivr.net/gh/jiewenTsai/kitverse@main/$f" >/dev/null || true
           done
