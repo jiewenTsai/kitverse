@@ -34,7 +34,7 @@ Suggests:
     testthat (>= 3.0.0),
     withr
 Remotes:
-    jiewenTsai/kits@v1.0.4,
+    jiewenTsai/kits@v1.0.5,
     jiewenTsai/kitDesign@v0.11.1,
     jiewenTsai/kitsUI,
     jiewenTsai/kitJoin,
