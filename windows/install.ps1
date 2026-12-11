@@ -25,7 +25,8 @@
 & {
   $ErrorActionPreference = 'Continue'
   $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell 的下載進度條會讓下載慢很多
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  # 受限語言模式（Constrained Language Mode，部分電腦教室）不允許設定這個，略過就好
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
   $cran = 'https://cloud.r-project.org/bin/windows/base'
   $installR = if ($env:KITVERSE_INSTALL_URL) { $env:KITVERSE_INSTALL_URL } else {
@@ -289,6 +290,13 @@
     } elseif (-not $rscript) {
       Say '  這台電腦還沒有 R，現在幫你裝。' 'Yellow'
     }
+    # 管理政策（AppLocker / 軟體限制原則）擋住了這台電腦上的 R：自己裝的 R 一樣會被擋，
+    # 不要白白下載 90 MB 再失敗
+    if ($script:blockedR -match '(?i)group policy|applocker|software restriction|系統管理員|已封鎖|blocked') {
+      Show-RDiagnosis
+      Fail '這台電腦的管理政策擋住了 R：請電腦教室管理者安裝 R 4.5 以上（或把 R 加入允許清單），再跑一次這個安裝指令。'
+      return
+    }
     $installed_ok = $false
     if ($rig) {
       try {
@@ -317,15 +325,50 @@
   # 2. 套件、檢查、桌面捷徑（install.R）
   Say ''
   Say '== 安裝 KIT 的套件（第一次約 3-10 分鐘，請不要關掉這個視窗）' 'Cyan'
-  $src = $installR -replace '\\', '/'
-  & $rscript -e "source('$src')"
-  if ($LASTEXITCODE -ne 0) { Fail '安裝套件時出了問題（看上面的紅字）'; return }
+  # R 的 libcurl 不會用 Windows 的 proxy 設定，PowerShell 會：install.R 先用 PowerShell 下載，
+  # 再把 Windows 的 proxy 交給 R；有些校園網路擋憑證撤銷檢查，也讓 R 略過（只在查不到時）
+  try {
+    $probe = [Uri]'https://cloud.r-project.org/'
+    $sysProxy = [Net.WebRequest]::GetSystemWebProxy().GetProxy($probe)
+    if ($sysProxy -and $sysProxy.AbsoluteUri -ne $probe.AbsoluteUri -and -not $env:https_proxy) {
+      $env:https_proxy = $sysProxy.AbsoluteUri
+      $env:http_proxy = $sysProxy.AbsoluteUri
+      Say "  使用 Windows 的 proxy：$($sysProxy.AbsoluteUri)"
+    }
+  } catch {}
+  if (-not $env:R_LIBCURL_SSL_REVOKE_BEST_EFFORT) { $env:R_LIBCURL_SSL_REVOKE_BEST_EFFORT = 'TRUE' }
+
+  $src = $installR
+  $localInstall = $null
+  # 暫存資料夾的路徑有中文等非 ASCII 字元時（中文使用者名稱），不經過命令列傳給 R，改由 R 直接下載
+  if ($installR -match '^https?://' -and $env:TEMP -notmatch '[^\x00-\x7F]') {
+    $localInstall = Join-Path $env:TEMP ('kitverse-install-' + [guid]::NewGuid().ToString('N') + '.R')
+    try {
+      Invoke-WebRequest $installR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+      $src = $localInstall
+    } catch {
+      Say "  用 PowerShell 下載 install.R 失敗（$($_.Exception.Message)），改由 R 直接下載。" 'Yellow'
+      $localInstall = $null
+    }
+  }
+  $src = $src -replace '\\', '/' -replace "'", "\'"
+  & $rscript -e "source('$src', encoding = 'UTF-8')"
+  $code = $LASTEXITCODE
+  if ($localInstall) { Remove-Item $localInstall -ErrorAction SilentlyContinue }
+  # install.R 的結束代碼：0 全部好了；2 有套件沒裝好或檢查有 ✖；3 都裝好了，但沒有建出桌面捷徑
+  if ($code -eq 2) { Fail '有些套件沒有裝好，或電腦檢查有 ✖（看上面的紅字）。可以再貼一次安裝指令試試。'; return }
+  if ($code -ne 0 -and $code -ne 3) { Fail '安裝套件時出了問題（看上面的紅字）'; return }
 
   Say ''
   Say '=== 完成 ===' 'Green'
-  Say '桌面上有四個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新，「KIT 工具解除安裝」用來乾淨移除。' 'Green'
-  Say '要更新時，雙擊桌面的「KIT 工具更新」（先關掉 app 的黑色視窗）。' 'Green'
-  Say '使用時會有一個黑色視窗，app 開著時不要關它；關掉黑色視窗就會關閉 app。' 'Green'
+  if ($code -eq 3) {
+    Say '套件都裝好了，但沒有建出桌面捷徑（這台電腦可能擋住了 PowerShell 建捷徑）。' 'Yellow'
+    Say "請開 R 輸入 kitsUI::run_kitsui() 或 kitJoin::run_kitjoin() 開啟 app；或截圖給助教。" 'Yellow'
+  } else {
+    Say '桌面上有四個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新，「KIT 工具解除安裝」用來乾淨移除。' 'Green'
+    Say '要更新時，雙擊桌面的「KIT 工具更新」（先關掉 app 的黑色視窗）。' 'Green'
+    Say '使用時會有一個黑色視窗，app 開著時不要關它；關掉黑色視窗就會關閉 app。' 'Green'
+  }
   if ($rig) {
     Say '進階使用：重開 PowerShell 後，可直接輸入 rig run 或 rig list 操作與管理 R。' 'Cyan'
   }

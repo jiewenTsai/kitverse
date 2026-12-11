@@ -82,6 +82,7 @@ ktv_bundle_install <- function(pkgs, release, lib, cran, quiet = FALSE) {
   writeLines(c(
     'options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version[["platform"]], R.version[["arch"]], R.version[["os"]])))',
     sprintf("options(repos = %s)", ktv_deparse(c(CRAN = unname(cran)))),
+    ktv_net_setup_line(),
     sprintf("lib <- %s", ktv_deparse(lib)),
     ".libPaths(c(lib, .libPaths()))",
     sprintf("needs <- %s", ktv_deparse(needs)),

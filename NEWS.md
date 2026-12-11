@@ -1,3 +1,8 @@
+# kitverse 1.0.13
+
+* Windows computer labs: `install.ps1` stops early with a clear message when a system policy (AppLocker) blocks R, downloads `install.R` with PowerShell and hands the Windows proxy to R, and no longer prints "完成" when packages, the computer check or the desktop shortcuts failed (`install.R` now exits 2 or 3; `install.sh` reads the same codes).
+* Downloads allow up to 15 minutes per file (`install.R`, `kitverse_update()`, KIT release installs) so a whole class downloading at once does not drop packages, and Windows skips an unreachable certificate revocation check.
+
 # kitverse 1.0.7
 
 * `kitverse_update()` now automatically calls `kitmcp::kit_mcp_register("auto")` when packages are up to date, ensuring AI clients stay synced even when updated directly from RStudio or an older R version.

@@ -36,6 +36,12 @@ local({
     }
   }
   repos <- c(kitverse = kit, CRAN = cran)
+  # A whole class downloading at once on one connection: R's 60-second limit drops packages
+  options(timeout = max(900, getOption("timeout")))
+  # Some campus networks block the certificate revocation check (Windows only)
+  if (.Platform$OS.type == "windows" && !nzchar(Sys.getenv("R_LIBCURL_SSL_REVOKE_BEST_EFFORT"))) {
+    Sys.setenv(R_LIBCURL_SSL_REVOKE_BEST_EFFORT = "TRUE")
+  }
   options(
     repos = repos, kitverse.repo = kit, kitverse.cran = cran,
     kitverse.bundle = Sys.getenv("KITVERSE_BUNDLE",
@@ -57,6 +63,11 @@ local({
   message("== 1/4 \u5b89\u88dd kitverse\uff08\u7b2c\u4e00\u6b21\u7d04 3\u201310 \u5206\u9418\uff0c\u8acb\u4e0d\u8981\u95dc\u6389\u9019\u500b\u8996\u7a97\uff09")
   have <- tryCatch(as.character(utils::packageVersion("kitverse")), error = function(e) NA_character_)
   ap <- tryCatch(utils::available.packages(repos = repos), error = function(e) NULL)
+  if (is.null(ap) && .Platform$OS.type == "windows") {
+    # libcurl cannot get through some campus proxies that Windows itself (wininet) can
+    options(download.file.method = "wininet")
+    ap <- tryCatch(utils::available.packages(repos = repos), error = function(e) NULL)
+  }
   latest <- if (!is.null(ap) && "kitverse" %in% rownames(ap)) ap["kitverse", "Version"] else NA_character_
   # The KIT release on GitHub: the KIT packages come from it first
   bundle <- Sys.getenv("KITVERSE_BUNDLE",
@@ -141,14 +152,24 @@ local({
   }
   # "== 2/4 Updating packages that are too old"
   message("== 2/4 \u66f4\u65b0\u592a\u820a\u7684\u5957\u4ef6")
-  kitverse::kitverse_update()
+  upd <- tryCatch(kitverse::kitverse_update(), error = function(e) structure(FALSE, complete = FALSE))
+  problems <- character(0)
+  if (isFALSE(attr(upd, "complete"))) {
+    # "some packages did not finish installing" in Chinese
+    problems <- c(problems, "\u6709\u4e9b\u5957\u4ef6\u6c92\u6709\u88dd\u597d")
+  }
   # "== 3/4 Checking this computer"
   message("== 3/4 \u6aa2\u67e5\u9019\u53f0\u96fb\u8166")
-  kitverse::kitverse_check()
+  chk <- tryCatch(kitverse::kitverse_check(), error = function(e) NULL)
+  if (is.null(chk) || any(chk$status == "fail")) {
+    # "the computer check found problems (red items above)" in Chinese
+    problems <- c(problems, "\u96fb\u8166\u6aa2\u67e5\u6709\u554f\u984c\uff08\u770b\u4e0a\u9762\u7684\u7d05\u5b57\uff09")
+  }
+  made <- character(0)
   if ("kitverse_shortcuts" %in% getNamespaceExports("kitverse")) {
     # "== 4/4 Desktop shortcuts"
     message("== 4/4 \u684c\u9762\u6377\u5f91")
-    kitverse::kitverse_shortcuts()
+    made <- tryCatch(kitverse::kitverse_shortcuts(), error = function(e) character(0))
   }
   tryCatch({
     if (requireNamespace("kitmcp", quietly = TRUE) &&
@@ -164,4 +185,14 @@ local({
       }
     }
   }, error = function(e) NULL)
+  # Tell the calling installer (install.ps1 / install.sh) what happened: 0 all fine, 2 packages or
+  # the check failed, 3 everything installed but no desktop shortcut. Only when run by Rscript:
+  # quitting would close an interactive R where someone pasted source().
+  if (length(problems) > 0) {
+    message("\u2716 ", paste(problems, collapse = "\uff1b"))
+  }
+  if (!interactive()) {
+    if (length(problems) > 0) quit(save = "no", status = 2)
+    if (length(made) == 0) quit(save = "no", status = 3)
+  }
 })

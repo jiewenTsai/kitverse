@@ -262,12 +262,23 @@ main() {
   # 2. 套件、檢查、桌面捷徑（install.R）。標準輸入接到終端機（不是這個腳本）
   say ''
   cyan '== 安裝 KIT 的套件（第一次約 3-10 分鐘，請不要關掉這個視窗）'
-  "$rscript" -e "source('$install_r_url')" </dev/null || fail '安裝套件時出了問題（看上面的紅字）'
+  # install.R 的結束代碼：0 全部好了；2 有套件沒裝好或檢查有 ✖；3 都裝好了，但沒有建出桌面捷徑
+  local code=0
+  "$rscript" -e "source('$install_r_url')" </dev/null || code=$?
+  case "$code" in
+    0|3) ;;
+    2) fail '有些套件沒有裝好，或電腦檢查有 ✖（看上面的紅字）。可以再貼一次安裝指令試試' ;;
+    *) fail '安裝套件時出了問題（看上面的紅字）' ;;
+  esac
 
   say ''
   green '=== 完成 ==='
   yellow '上面的檢查表全部是 ✔ 就好了；有 ✖ 的話，照它寫的做，或截圖給助教。'
-  green '桌面上有四個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新，「KIT 工具解除安裝」用來乾淨移除。'
+  if [ "$code" = 3 ]; then
+    yellow '套件都裝好了，但沒有建出桌面捷徑：請在 R 執行 kitsUI::run_kitsui() 或 kitJoin::run_kitjoin() 開啟 app。'
+  else
+    green '桌面上有四個捷徑：雙擊「KIT 量尺建構工具」或「KIT 資料處理工具」開啟 app，「KIT 工具更新」用來更新，「KIT 工具解除安裝」用來乾淨移除。'
+  fi
   green '要更新時，雙擊桌面的「KIT 工具更新」（先關掉 app 的終端機視窗）。'
   green '使用時會有一個終端機視窗，app 開著時不要關它；關掉這個視窗就會關閉 app。'
   if [ -n "$rig_bin" ]; then

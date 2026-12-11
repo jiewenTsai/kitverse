@@ -173,6 +173,7 @@ ktv_install <- function(pkgs, lib, repos, quiet = FALSE) {
     # Posit Package Manager picks the binary for this R version from the user agent
     'options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version[["platform"]], R.version[["arch"]], R.version[["os"]])))',
     sprintf("options(repos = %s)", ktv_deparse(repos)),
+    ktv_net_setup_line(),
     sprintf(".libPaths(c(%s, .libPaths()))", ktv_deparse(lib)),
     sprintf("install.packages(%s, lib = %s, quiet = %s)",
             ktv_deparse(pkgs), ktv_deparse(lib), if (quiet) "TRUE" else "FALSE")
@@ -305,4 +306,17 @@ ktv_old_loaded <- function(op, lib) {
     if (length(has) == 0) NA_character_ else norm(has[1])
   }, character(1))
   unique(unname(op[!is.na(first) & norm(op[, "LibPath"]) == first, "Package"]))
+}
+
+#' Network settings for the child R that downloads packages
+#'
+#' R's default 60-second download timeout drops packages when a whole class downloads at once on
+#' one connection; and on Windows some campus networks block the certificate revocation check.
+#' @noRd
+ktv_net_setup_line <- function() {
+  paste0(
+    "options(timeout = max(900, getOption('timeout'))); ",
+    "if (.Platform$OS.type == 'windows' && !nzchar(Sys.getenv('R_LIBCURL_SSL_REVOKE_BEST_EFFORT'))) ",
+    "Sys.setenv(R_LIBCURL_SSL_REVOKE_BEST_EFFORT = 'TRUE')"
+  )
 }
