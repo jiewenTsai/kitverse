@@ -1,3 +1,7 @@
+# kitverse 1.0.21
+
+* The proxy check (here and in `install.R`) reads the proxy's answer without blocking: on Linux and macOS a blocking read never returned, whatever its timeout, once httpuv had listened in the same R (as after `kitverse_check()`), so `kitverse_update()` could hang when a proxy was set. R CMD check hung in the new tests on Ubuntu and macOS for the same reason.
+
 # kitverse 1.0.20
 
 * `kitverse_update()` and the update shortcut check the proxy first, as `install.R` does: when `https_proxy` / `http_proxy` names a proxy that does not answer, they say so in Chinese (with any user name and password hidden), update without it when the internet can be reached without it, and otherwise add the proxy to the message shown when the update fails. Called by itself, `kitverse_update()` puts the proxy settings of the R session back afterwards.

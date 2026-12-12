@@ -37,25 +37,29 @@ ktv_proxy_answers <- function(p, timeout = 5) {
     "^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^@/]*@)?(\\[[^]/]+\\]|[^:/]+)(?::([0-9]+))?", p))[[1]]
   # An address this cannot read is left to libcurl
   if (length(m) != 3) return(TRUE)
+  # Not blocking: on Linux and macOS a blocking read never returns (whatever its timeout) once
+  # httpuv has listened in this R, for example after httpuv::randomPort() in kitverse_check()
   con <- tryCatch(suppressWarnings(socketConnection(gsub("^\\[|\\]$", "", m[2]),
                                                     if (nzchar(m[3])) as.integer(m[3]) else 80L,
-                                                    open = "r+b", blocking = TRUE,
+                                                    open = "r+b", blocking = FALSE,
                                                     timeout = timeout)),
                   error = function(e) NULL)
   if (is.null(con)) return(FALSE)
-  if (grepl("^socks", p, ignore.case = TRUE)) {
-    close(con)
-    return(TRUE)
+  on.exit(try(close(con), silent = TRUE))
+  if (grepl("^socks", p, ignore.case = TRUE)) return(TRUE)
+  # A connection Windows only pretended to make fails here ("problem writing to connection")
+  try(suppressWarnings(writeBin(charToRaw(paste0("CONNECT cloud.r-project.org:443 HTTP/1.1\r\n",
+                                                 "Host: cloud.r-project.org:443\r\n\r\n")), con)),
+      silent = TRUE)
+  got <- raw(0)
+  t0 <- Sys.time()
+  repeat {
+    got <- c(got, tryCatch(suppressWarnings(readBin(con, "raw", 5L - length(got))),
+                           error = function(e) raw(0)))
+    if (length(got) >= 5L || difftime(Sys.time(), t0, units = "secs") > timeout) break
+    Sys.sleep(0.05)
   }
-  ok <- tryCatch({
-    # A connection Windows only pretended to make fails here ("problem writing to connection")
-    suppressWarnings(writeBin(charToRaw(paste0("CONNECT cloud.r-project.org:443 HTTP/1.1\r\n",
-                                               "Host: cloud.r-project.org:443\r\n\r\n")), con))
-    got <- suppressWarnings(readBin(con, "raw", 5L))
-    length(got) > 0 && startsWith(rawToChar(got), "HTTP")
-  }, error = function(e) FALSE)
-  try(close(con), silent = TRUE)
-  ok
+  length(got) > 0 && startsWith(rawToChar(got), "HTTP")
 }
 
 #' Check the proxy before an update

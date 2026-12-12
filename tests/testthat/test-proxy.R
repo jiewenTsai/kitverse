@@ -122,3 +122,14 @@ test_that("the failure message of an update shows the proxy note", {
   expect_false(any(grepl("PROXY NOTE", capture_messages(ktv_print_update(out[0, ], "PROXY NOTE")),
                          fixed = TRUE)))
 })
+
+test_that("the check still returns after httpuv has listened in this R (Linux, macOS)", {
+  # kitverse_check() calls httpuv::randomPort(); a blocking socket read then never returned
+  httpuv::randomPort()
+  port <- dead_port()
+  srv <- serverSocket(port)
+  on.exit(close(srv))
+  t0 <- Sys.time()
+  expect_false(ktv_proxy_answers(sprintf("http://127.0.0.1:%d", port), timeout = 1))
+  expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 10)
+})
