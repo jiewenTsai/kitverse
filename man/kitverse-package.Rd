@@ -6,9 +6,10 @@
 \alias{kitverse-package}
 \title{kitverse: install the KIT research tools in one step}
 \description{
-Installing kitverse installs kits, kitsUI, kitJoin, kitDesign and every package they need.
+Installing kitverse installs kits, kitsUI, kitJoin, kitDesign, kitmcp and every package they need.
 Like tidyverse, \code{library(kitverse)} attaches these core packages and lists their versions;
-their functions are then used directly, for example \code{run_kitsui()} and \code{run_kitjoin()}.
+their functions are then used directly, for example \code{run_kitsui()}, \code{run_kitjoin()},
+\code{kit_mcp_doctor()}, and \code{kit_mcp_config()}.
 }
 \details{
 kitverse itself only adds the helpers:
