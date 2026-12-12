@@ -1,0 +1,47 @@
+# Keep the installers on the latest KIT release the same as on main. When raw.githubusercontent.com
+# is limited (GitHub limits a campus on one IP address), install.bat and install.ps1 download them
+# from github.com/<owner>/kitverse/releases/latest/download/ before trying jsDelivr, whose copy of
+# @main can be hours old. kit-release.yaml puts them on every new release; this workflow updates
+# the latest release when they change on main between releases.
+on:
+  push:
+    branches: [main]
+    paths:
+      - install.R
+      - windows/install.ps1
+      - windows/install.bat
+  workflow_dispatch:
+
+name: installer-assets.yaml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: installer-assets
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Upload the installers to the latest release
+        run: |
+          tag=$(gh release view --json tagName -q .tagName)
+          d=$(mktemp -d)
+          cp install.R windows/install.ps1 "$d/"
+          cp windows/install.bat "$d/KIT-install.bat"
+          gh release upload "$tag" "$d/install.R" "$d/install.ps1" "$d/KIT-install.bat" --clobber
+          echo "Uploaded install.R, install.ps1 and KIT-install.bat to $tag"
+
+      - name: Check that the release serves the same install.R as main
+        run: |
+          sleep 10
+          curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.R -o served.R
+          cmp served.R install.R

@@ -358,14 +358,24 @@
     Select-Object -First 1
   if ($installR -match '^https?://' -and $dlDir) {
     $localInstall = Join-Path $dlDir ('kitverse-install-' + [guid]::NewGuid().ToString('N') + '.R')
-    $cdnR = $installR -replace '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/', 'https://cdn.jsdelivr.net/gh/$1/$2@$3/'
+    # raw.githubusercontent.com 下載不到時（GitHub 限制同一個校園 IP 的流量），依序改用：
+    # 最新 release 附的同一個檔案（main 一改就會更新），再來才是 jsDelivr（main 的副本可能舊好幾個小時）
+    $urls = @($installR)
+    if ($installR -eq 'https://raw.githubusercontent.com/jiewenTsai/kitverse/main/install.R') {
+      $urls += 'https://github.com/jiewenTsai/kitverse/releases/latest/download/install.R'
+    }
+    $urls += $installR -replace '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/', 'https://cdn.jsdelivr.net/gh/$1/$2@$3/'
     try {
-      try {
-        Invoke-WebRequest $installR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
-      } catch {
-        # GitHub 限制同一個校園 IP 的流量時，改從 jsDelivr 下載同一個檔案
-        Invoke-WebRequest $cdnR -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+      $got = $false
+      $lastErr = $null
+      foreach ($u in ($urls | Select-Object -Unique)) {
+        try {
+          Invoke-WebRequest $u -OutFile $localInstall -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+          $got = $true
+          break
+        } catch { $lastErr = $_ }
       }
+      if (-not $got) { throw $lastErr }
       $src = $localInstall
     } catch {
       Say "  用 PowerShell 下載 install.R 失敗（$($_.Exception.Message)），改由 R 直接下載。" 'Yellow'

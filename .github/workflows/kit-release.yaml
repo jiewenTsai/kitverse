@@ -59,6 +59,19 @@ jobs:
           git pull --rebase --quiet origin main
           git push origin HEAD:main
 
+      # The installers as release files, from main as it is now (it may have changed while the
+      # release was built): when raw.githubusercontent.com is limited, install.bat and install.ps1
+      # take them from releases/latest/download, which is never stale the way jsDelivr's @main is
+      - name: Put the installers on the new release
+        if: steps.release.outputs.released == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          d=$(mktemp -d)
+          cp install.R windows/install.ps1 "$d/"
+          cp windows/install.bat "$d/KIT-install.bat"
+          gh release upload "$TAG" "$d/install.R" "$d/install.ps1" "$d/KIT-install.bat" --clobber
+
       - name: Refresh jsDelivr's copies (it keeps files from @main for up to 12 hours)
         if: steps.release.outputs.released == 'true'
         env:
