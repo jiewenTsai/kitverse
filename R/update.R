@@ -34,6 +34,14 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
   # so a new kitverse on disk cannot break the rest of the update (lazy-load database replaced)
   ktv_load_all()
   started <- Sys.time()
+  # A proxy that does not answer: say so, and update without it when the internet can be reached
+  # without it. Called by itself (not from the update shortcut, which checked already), the proxy
+  # settings of this R are put back afterwards
+  if (!nzchar(Sys.getenv("KITVERSE_PROXY_CHECKED"))) {
+    old_env <- Sys.getenv(c(KTV_PROXY_VARS, "KITVERSE_PROXY_CHECKED", "KITVERSE_PROXY_NOTE"), unset = NA)
+    on.exit(ktv_restore_env(old_env), add = TRUE)
+  }
+  proxy_note <- ktv_check_proxy()
   lib <- ktv_user_library()
   repos <- kitverse_repos()
   release <- kitverse_release()
@@ -91,7 +99,7 @@ kitverse_update <- function(all = FALSE, rounds = 4, quiet = FALSE) {
     done <- union(done, todo)
   }
   out <- ktv_update_result(kitverse_requirements(), release)
-  ktv_print_update(out)
+  ktv_print_update(out, proxy_note)
   if (nrow(out) == 0 && !identical(Sys.getenv("TESTTHAT"), "true")) {
     tryCatch({
       if (requireNamespace("kitmcp", quietly = TRUE) &&
@@ -233,7 +241,7 @@ ktv_update_result <- function(req, release, lib.loc = NULL) {
 
 #' Print the end of an update: all good, or which packages did not update and what to do
 #' @noRd
-ktv_print_update <- function(out) {
+ktv_print_update <- function(out, proxy_note = "") {
   if (nrow(out) == 0) {
     ktv_say("\u2714 All packages are installed and up to date.")
     # The installer and the update shortcut (Rscript) check the computer themselves
@@ -242,6 +250,7 @@ ktv_print_update <- function(out) {
   }
   ktv_say("\u2716 ", nrow(out), " package", if (nrow(out) > 1) "s", " did not update:")
   for (i in seq_len(nrow(out))) ktv_say("  ", out$pkg[i], ": ", out$why[i])
+  if (nzchar(proxy_note)) ktv_say(proxy_note)
   # 原文：請關掉所有 KIT app 的 | ，再更新一次（按「KIT 工具更新」，或執行 kitverse::kitverse_update()）。
   ktv_say("\u8acb\u95dc\u6389\u6240\u6709 KIT app \u7684", ktv_app_window(), "\uff0c\u518d\u66f4\u65b0\u4e00\u6b21\uff08\u6309\u300cKIT \u5de5\u5177\u66f4\u65b0\u300d\uff0c\u6216\u57f7\u884c kitverse::kitverse_update()\uff09\u3002")
   # 原文：還是不行的話，請把這個視窗截圖給助教。

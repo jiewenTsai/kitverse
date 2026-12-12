@@ -61,13 +61,27 @@ local({
   if (length(proxy_set) > 0) {
     p <- proxy_set[[1]]
     m <- regmatches(p, regexec("^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^@/]*@)?(\\[[^]/]+\\]|[^:/]+)(?::([0-9]+))?", p))[[1]]
-    answers <- length(m) != 3 || tryCatch({
-      con <- suppressWarnings(socketConnection(gsub("^\\[|\\]$", "", m[2]),
-                                               if (nzchar(m[3])) as.integer(m[3]) else 80L,
-                                               open = "r+b", blocking = TRUE, timeout = 5))
-      close(con)
-      TRUE
-    }, error = function(e) FALSE)
+    # Connecting is not enough (on Windows R sometimes reports a connection where nothing
+    # listens): an HTTP proxy must also answer a CONNECT request, with any status
+    answers <- length(m) != 3 || {
+      con <- tryCatch(suppressWarnings(socketConnection(gsub("^\\[|\\]$", "", m[2]),
+                                                        if (nzchar(m[3])) as.integer(m[3]) else 80L,
+                                                        open = "r+b", blocking = TRUE, timeout = 5)),
+                      error = function(e) NULL)
+      if (is.null(con)) FALSE else if (grepl("^socks", p, ignore.case = TRUE)) {
+        close(con)
+        TRUE
+      } else {
+        ok <- tryCatch({
+          suppressWarnings(writeBin(charToRaw(paste0("CONNECT cloud.r-project.org:443 HTTP/1.1\r\n",
+                                                     "Host: cloud.r-project.org:443\r\n\r\n")), con))
+          got <- suppressWarnings(readBin(con, "raw", 5L))
+          length(got) > 0 && startsWith(rawToChar(got), "HTTP")
+        }, error = function(e) FALSE)
+        try(close(con), silent = TRUE)
+        ok
+      }
+    }
     if (!answers) {
       # Students send screenshots of this window: never show a user name or password in the proxy
       p <- sub("^([A-Za-z][A-Za-z0-9+.-]*://)?[^@/]*@", "\\1***@", p)

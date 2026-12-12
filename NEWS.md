@@ -1,3 +1,8 @@
+# kitverse 1.0.20
+
+* `kitverse_update()` and the update shortcut check the proxy first, as `install.R` does: when `https_proxy` / `http_proxy` names a proxy that does not answer, they say so in Chinese (with any user name and password hidden), update without it when the internet can be reached without it, and otherwise add the proxy to the message shown when the update fails. Called by itself, `kitverse_update()` puts the proxy settings of the R session back afterwards.
+* The proxy check (here and in `install.R`) sends a CONNECT request and waits for an HTTP answer: on Windows, R sometimes reports a connection to a local port where nothing listens, and a proxy that does not exist was then taken for one that works.
+
 # kitverse 1.0.19
 
 * After an update that installs kitmcp, `kitverse_update()` stops the kitmcp servers that AI tools started before the update (they kept running the old code); the tools start new ones when they next need kitmcp. A server that cannot be stopped is still listed with the command to stop it. `options(kitverse.stop_old_mcp = FALSE)` only lists them.

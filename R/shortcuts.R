@@ -128,6 +128,9 @@ ktv_shortcut_update <- function() {
   say <- ktv_say
   rscript <- ktv_rscript()
   wait <- function() invisible(readLines(file("stdin"), n = 1))
+  # A proxy that does not answer: before anything goes online. The R started for step 2 inherits
+  # the result (and does not check again)
+  proxy_note <- ktv_check_proxy()
   # R 太舊時，套件庫沒有給它的安裝檔，更新會需要編譯（要 Rtools）：先請學員換新的 R
   rel <- ktv_r_releases()
   if (!is.null(rel) && !ktv_r_supported(getRversion(), rel[["oldrel"]])) {
@@ -186,6 +189,7 @@ ktv_shortcut_update <- function() {
   } else {
     # 原文：更新沒有完成：請把這個視窗截圖給助教。
     say("\u66f4\u65b0\u6c92\u6709\u5b8c\u6210\uff1a\u8acb\u628a\u9019\u500b\u8996\u7a97\u622a\u5716\u7d66\u52a9\u6559\u3002")
+    if (nzchar(proxy_note)) say(proxy_note)
   }
   # 原文：按 Enter 關閉這個視窗。
   say("\u6309 Enter \u95dc\u9589\u9019\u500b\u8996\u7a97\u3002")
