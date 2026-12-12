@@ -51,6 +51,60 @@ local({
       paste(getRversion(), R.version[["platform"]], R.version[["arch"]], R.version[["os"]]))
   )
 
+  # A proxy in https_proxy / http_proxy that does not answer (an old setting, or a laptop that
+  # left the campus network): every download would fail with a wall of English warnings. Say which
+  # proxy it is; when the internet can be reached without it, install without it this time.
+  proxy_vars <- c("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY")
+  proxy_note <- ""
+  proxy_set <- Sys.getenv(proxy_vars)
+  proxy_set <- proxy_set[nzchar(proxy_set)]
+  if (length(proxy_set) > 0) {
+    p <- proxy_set[[1]]
+    m <- regmatches(p, regexec("^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^@/]*@)?(\\[[^]/]+\\]|[^:/]+)(?::([0-9]+))?", p))[[1]]
+    answers <- length(m) != 3 || tryCatch({
+      con <- suppressWarnings(socketConnection(gsub("^\\[|\\]$", "", m[2]),
+                                               if (nzchar(m[3])) as.integer(m[3]) else 80L,
+                                               open = "r+b", blocking = TRUE, timeout = 5))
+      close(con)
+      TRUE
+    }, error = function(e) FALSE)
+    if (!answers) {
+      # Students send screenshots of this window: never show a user name or password in the proxy
+      p <- sub("^([A-Za-z][A-Za-z0-9+.-]*://)?[^@/]*@", "\\1***@", p)
+      # "the Windows proxy setting" / "environment variable <name>" in Chinese
+      from <- if (identical(Sys.getenv("KITVERSE_PROXY_FROM"), "windows")) {
+        "Windows \u7684 proxy \u8a2d\u5b9a"
+      } else {
+        paste0("\u74b0\u5883\u8b8a\u6578 ", names(proxy_set)[1])
+      }
+      # "Cannot connect to the proxy <p> (<from>)" in Chinese
+      message("   \u2716 \u9023\u4e0d\u4e0a proxy ", p, "\uff08", from, "\uff09")
+      saved <- Sys.getenv(proxy_vars, unset = NA)
+      Sys.unsetenv(proxy_vars)
+      direct <- tryCatch({
+        curlGetHeaders("https://cloud.r-project.org/", timeout = 20L)
+        TRUE
+      }, error = function(e) {
+        if (grepl("unused argument", conditionMessage(e))) {
+          tryCatch({ curlGetHeaders("https://cloud.r-project.org/"); TRUE }, error = function(e) FALSE)
+        } else FALSE
+      })
+      if (direct) {
+        # "The internet can be reached without the proxy: this install does not use it." in Chinese
+        message("     \u4e0d\u7d93\u904e proxy \u53ef\u4ee5\u9023\u4e0a\u7db2\u8def\uff1a\u9019\u6b21\u5b89\u88dd\u5148\u4e0d\u7528 proxy\u3002")
+      } else {
+        do.call(Sys.setenv, as.list(saved[!is.na(saved)]))
+        # "The internet cannot be reached without the proxy either." in Chinese
+        message("     \u4e0d\u7d93\u904e proxy \u4e5f\u9023\u4e0d\u4e0a\u7db2\u8def\u3002")
+        # "The proxy <p> (<from>) does not answer: check this computer's proxy setting, or ask
+        # the computer lab's administrator." in Chinese
+        proxy_note <- paste0("\u9019\u53f0\u96fb\u8166\u8a2d\u5b9a\u7684 proxy ", p, "\uff08", from,
+                             "\uff09\u9023\u4e0d\u4e0a\uff1a\u8acb\u78ba\u8a8d proxy \u8a2d\u5b9a\uff0c",
+                             "\u6216\u8acb\u96fb\u8166\u6559\u5ba4\u7684\u7ba1\u7406\u8005\u5e6b\u5fd9\u3002")
+      }
+    }
+  }
+
   raw_lib <- Sys.getenv("R_LIBS_USER", "")
   lib <- if (nzchar(raw_lib)) path.expand(strsplit(raw_lib, .Platform$path.sep, fixed = TRUE)[[1]][1]) else NA_character_
   if (!is.na(lib) && nzchar(lib)) {
@@ -199,7 +253,9 @@ local({
   if (!requireNamespace("kitverse", quietly = TRUE)) {
     # "kitverse was not installed. Check the internet connection and paste the line again;
     # if it still fails, send a screenshot to the workshop assistants." in Chinese
-    stop("kitverse \u6c92\u6709\u88dd\u597d\u3002\u8acb\u78ba\u8a8d\u7db2\u8def\u9023\u7dda\uff0c\u518d\u8cbc\u4e00\u6b21\u90a3\u4e00\u884c\uff1b",
+    # (after the proxy note, when the proxy did not answer)
+    stop("kitverse \u6c92\u6709\u88dd\u597d\u3002", proxy_note,
+         "\u8acb\u78ba\u8a8d\u7db2\u8def\u9023\u7dda\uff0c\u518d\u8cbc\u4e00\u6b21\u90a3\u4e00\u884c\uff1b",
          "\u9084\u662f\u4e0d\u884c\u7684\u8a71\uff0c\u8acb\u628a\u9019\u500b\u8996\u7a97\u622a\u5716\u7d66\u5de5\u4f5c\u574a\u52a9\u6559\u3002", call. = FALSE)
   }
   # "== 2/4 Updating packages that are too old"

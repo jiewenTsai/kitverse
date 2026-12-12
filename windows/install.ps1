@@ -337,6 +337,7 @@
     if ($sysProxy -and $sysProxy.AbsoluteUri -ne $probe.AbsoluteUri -and -not $env:https_proxy) {
       $env:https_proxy = $sysProxy.AbsoluteUri
       $env:http_proxy = $sysProxy.AbsoluteUri
+      $env:KITVERSE_PROXY_FROM = 'windows'   # install.R 說連不上時，說是 Windows 的設定
       Say "  使用 Windows 的 proxy：$($sysProxy.AbsoluteUri)"
     }
     # 檢查 app 能不能開時，R 要連本機（127.0.0.1）；這不能走 proxy，否則好的安裝會被當成失敗
