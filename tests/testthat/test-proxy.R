@@ -9,8 +9,19 @@ local_no_proxy <- function(..., .env = parent.frame()) {
   if (length(extra) > 0) withr::local_envvar(extra, .local_envir = .env)
 }
 
-# A port with nothing listening on it
-dead_port <- function() httpuv::randomPort()
+# A port with nothing listening on it. Not httpuv::randomPort(): on Linux and macOS it leaves a
+# listener of its own on the port in this R, and reading from that port then never returns
+dead_port <- function() {
+  for (i in 1:50) {
+    port <- sample(20000:39999, 1)
+    srv <- tryCatch(serverSocket(port), error = function(e) NULL)
+    if (!is.null(srv)) {
+      close(srv)
+      return(port)
+    }
+  }
+  skip("no free port")
+}
 
 test_that("no proxy: nothing is checked or said", {
   local_no_proxy()
