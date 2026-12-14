@@ -1,3 +1,7 @@
+# kitverse 1.0.22
+
+* `kitverse_update(all = TRUE)` (and so the update shortcut) updates a KIT package only when the repositories have a higher version. Since R 4.6.0, `old.packages()` also lists a package of the same version when the repository built it later than the installed copy; r-universe builds the KIT packages again after every commit, so every such commit made the next update install kits, kitJoin, kitsUI and kitmcp again from the KIT release, the same versions, minutes per package on a lab computer. The other packages keep R's rule.
+
 # kitverse 1.0.21
 
 * The proxy check (here and in `install.R`) reads the proxy's answer without blocking: on Linux and macOS a blocking read never returned, whatever its timeout, once httpuv had listened in the same R (as after `kitverse_check()`), so `kitverse_update()` could hang when a proxy was set. R CMD check hung in the new tests on Ubuntu and macOS for the same reason.

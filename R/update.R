@@ -419,7 +419,23 @@ ktv_foreign_built <- function(pkgs, lib.loc = NULL, platform = R.version$platfor
 ktv_old_packages <- function(repos, lib = .libPaths()) {
   op <- tryCatch(utils::old.packages(lib.loc = lib, repos = repos, type = ktv_old_type()),
                  error = function(e) NULL)
-  ktv_old_loaded(op, lib)
+  ktv_old_loaded(ktv_old_kit_newer(op), lib)
+}
+
+#' Drop the KIT packages whose version in the repositories is not higher than the installed one
+#'
+#' Since R 4.6.0, old.packages() also lists a package whose version is the same when the
+#' repository's binary was built later than the installed copy. r-universe builds the KIT packages
+#' again after every commit, without a new version, and the update installs them again from the KIT
+#' release: the same version, minutes per package on a lab computer, after every such commit. The
+#' other packages keep R's rule (their repository's newer build is what gets installed).
+#' @noRd
+ktv_old_kit_newer <- function(op, kit = KTV_KIT_PKGS) {
+  if (is.null(op) || nrow(op) == 0) return(op)
+  newer <- mapply(function(have, repo) {
+    is.na(have) || is.na(repo) || utils::compareVersion(repo, have) > 0
+  }, op[, "Installed"], op[, "ReposVer"], USE.NAMES = FALSE)
+  op[!(op[, "Package"] %in% kit) | newer, , drop = FALSE]
 }
 
 #' Which versions old.packages() compares with: the pre-built ones where R installs those (CRAN's R

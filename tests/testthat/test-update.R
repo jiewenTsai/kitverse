@@ -162,6 +162,42 @@ test_that("only the copy R loads counts as old (an older copy in R's own library
   expect_equal(ktv_old_loaded(op[0, , drop = FALSE], c(user, sys)), character())
 })
 
+test_that("a KIT package counts as old only for a higher version, other packages keep R's rule", {
+  # Since R 4.6.0 old.packages() also lists the same version when the repository built it later
+  op <- cbind(Package = c("kits", "kitJoin", "kitmcp", "kitverse", "vctrs", "shiny"),
+              LibPath = "lib",
+              Installed = c("1.0.5", "1.1.8", "0.6.13", "1.0.20", "0.7.4", "1.15.0"),
+              ReposVer = c("1.0.5", "1.1.9", "0.6.13", "1.0.21", "0.7.4", "1.16.0"))
+  rownames(op) <- op[, "Package"]
+  expect_equal(unname(ktv_old_kit_newer(op)[, "Package"]), c("kitJoin", "kitverse", "vctrs", "shiny"))
+  # Versions compared as versions, not as text
+  op2 <- cbind(Package = "kitsUI", LibPath = "lib", Installed = "1.0.9", ReposVer = "1.0.16")
+  expect_equal(nrow(ktv_old_kit_newer(op2)), 1L)
+  expect_null(ktv_old_kit_newer(NULL))
+  expect_equal(nrow(ktv_old_kit_newer(op[0, , drop = FALSE])), 0L)
+})
+
+test_that("with R's real old.packages(), a KIT package rebuilt at the same version is not old", {
+  skip_if(getRversion() < "4.6.0")   # older R compares versions only
+  lib <- withr::local_tempdir()
+  d <- file.path(lib, "kits")
+  dir.create(file.path(d, "Meta"), recursive = TRUE)
+  desc <- c(Package = "kits", Version = "1.0.5",
+            Built = "R 4.6.2; ; 2026-12-10 03:00:00 UTC; windows")
+  write.dcf(t(desc), file.path(d, "DESCRIPTION"))
+  saveRDS(list(DESCRIPTION = desc), file.path(d, "Meta", "package.rds"))
+  ip <- utils::installed.packages(lib.loc = lib)
+  ap <- cbind(Package = "kits", Version = "1.0.5", Priority = NA, Depends = NA, Imports = NA,
+              LinkingTo = NA, Suggests = NA, Enhances = NA, License = NA,
+              License_is_FOSS = NA, License_restricts_use = NA, OS_type = NA, Archs = NA,
+              MD5sum = NA, NeedsCompilation = NA, File = NA, Repository = "https://example.org",
+              Built = "R 4.6.2; ; 2026-12-12 09:00:00 UTC; windows", Published = NA)
+  rownames(ap) <- "kits"
+  op <- utils::old.packages(lib.loc = lib, instPkgs = ip, available = ap)
+  expect_equal(unname(op[, "Package"]), "kits")             # what R itself says
+  expect_equal(nrow(ktv_old_kit_newer(op)), 0L)              # what the update now does
+})
+
 test_that("old packages are compared with the pre-built versions where R installs those", {
   expect_equal(ktv_old_type("mac.binary.big-sur-arm64"), "binary")
   expect_equal(ktv_old_type("win.binary"), "binary")
