@@ -53,7 +53,11 @@ jobs:
           KITVERSE_INSTALL_R: "1"
           KITVERSE_INSTALL_URL: ${{ github.workspace }}/install.R
         run: |
-          Get-Content -Raw -Encoding UTF8 windows\install.ps1 | Invoke-Expression
+          # Decode the bytes as irm does with GitHub's charset=utf-8: a BOM would stay as U+FEFF and
+          # iex would print "'\uFEFF#' is not recognized" (Get-Content -Encoding UTF8 drops it and hid that).
+          $bytes = [IO.File]::ReadAllBytes("$PWD\windows\install.ps1")
+          if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw 'windows/install.ps1 starts with a BOM: irm | iex prints a red error line' }
+          [Text.Encoding]::UTF8.GetString($bytes) | Invoke-Expression
 
       - name: R is installed and found where the shortcuts will point
         shell: powershell

@@ -1,4 +1,4 @@
-﻿# KIT 研究工具：Windows 一鍵安裝
+# KIT 研究工具：Windows 一鍵安裝
 #
 # 學員在「終端機」或「Windows PowerShell」（按 Win+X 打開）貼上這一行，按 Enter：
 #
